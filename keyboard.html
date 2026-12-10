@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Birzhan’s Keyboard</title>
+<meta name="claude:search" content="A full-size PC keyboard drawn on screen as clear glass keys on a white page, with function keys, navigation block and number pad. Every key shows its English, Russian and Kazakh character, and a switch at the top right shows one language at a time. A physical keyboard types in the chosen layout, including the Kazakh letters on the number row. A text field above the keys collects what you type. Also known as a Kazakh Russian English keyboard.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: title left and language switch right, one glass text field, one full-size glass PC keyboard scaled to the page width.
+   Single look by design: a plain white page, clear glass keys, one graphite ink and one color per language. */
+:root{
+  --bg:#ffffff;
+  --ink:#161b24;
+  --muted:#5b6677;
+  --en:#1a2030;
+  --ru:#b8452c;
+  --kz:#0a7f94;
+  --accent:#2f5fa6;
+  --edge:rgba(66,94,140,.26);
+  --edge-strong:rgba(47,95,166,.6);
+  --shadow:rgba(34,58,104,.22);
+  --glass:linear-gradient(160deg,rgba(255,255,255,.96) 0%,rgba(238,244,252,.62) 48%,rgba(212,226,246,.42) 100%);
+  --font:Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --display:"Space Grotesk",Inter,system-ui,"Segoe UI",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--ink);
+  font:14px/1.4 var(--font);
+  padding-block:26px 30px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;padding-inline:4px}
+h1{margin:0;font:600 28px/1.1 var(--display);letter-spacing:-.015em;text-wrap:balance}
+
+.seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:16px;border:1px solid var(--edge);background:var(--glass);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 18px -10px var(--shadow)}
+.seg button{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;background:transparent;color:var(--muted);
+  font:500 14px/1 var(--font);padding:10px 14px;border-radius:12px;cursor:pointer}
+.seg button:hover{color:var(--ink)}
+.seg button:focus-visible,.act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg button[aria-pressed="true"]{color:var(--ink);background:rgba(255,255,255,.92);border-color:var(--edge);box-shadow:0 3px 8px -3px var(--shadow)}
+.dots{display:inline-flex;gap:3px}
+.seg i{display:block;width:8px;height:8px;border-radius:50%}
+.d-en{background:var(--en)}.d-ru{background:var(--ru)}.d-kz{background:var(--kz)}
+
+.card{position:relative;margin-inline:4px;border-radius:20px;border:1px solid var(--edge);background:var(--glass);
+  box-shadow:inset 0 1px 0 #fff,0 16px 30px -16px var(--shadow)}
+.card:focus-within{border-color:var(--edge-strong);box-shadow:inset 0 1px 0 #fff,0 0 0 3px rgba(47,95,166,.14),0 16px 30px -16px var(--shadow)}
+textarea{display:block;width:100%;height:136px;resize:none;border:0;outline:0;background:transparent;color:var(--ink);
+  font:400 21px/1.45 var(--font);padding:16px 20px 44px;border-radius:20px}
+textarea::placeholder{color:#8a94a4}
+.acts{position:absolute;right:10px;bottom:8px;display:flex;gap:2px}
+.act{border:1px solid transparent;background:transparent;color:var(--muted);font:500 13px/1 var(--font);padding:8px 10px;border-radius:10px;cursor:pointer}
+.act:hover{color:var(--ink);border-color:var(--edge)}
+.act[aria-pressed="true"]{color:var(--accent);border-color:var(--edge-strong)}
+
+.stage{margin-inline:-12px;padding:6px 12px 30px;overflow-x:auto;overflow-y:hidden}
+.scaler{margin-inline:auto}
+.board{position:relative;width:1426px;height:388px;transform-origin:0 0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.grid{display:grid;grid-template-columns:repeat(92,1fr);grid-template-rows:62px 16px repeat(5,62px)}
+.k{position:relative;min-width:0}
+.cap{position:absolute;inset:3px;border-radius:13px;border:1px solid var(--edge);background:var(--glass);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -9px 12px -9px rgba(110,145,200,.3),0 1px 2px rgba(34,58,104,.18),0 8px 12px -6px var(--shadow);
+  transition:transform .06s,box-shadow .06s,background .12s}
+.cap::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,0) 42%)}
+.k.down .cap{transform:translateY(2px);background:linear-gradient(160deg,rgba(226,236,250,.96),rgba(196,214,240,.62));
+  box-shadow:inset 0 1px 2px rgba(60,90,140,.22),0 1px 1px rgba(34,58,104,.16),0 3px 6px -3px var(--shadow)}
+.k.on .cap{border-color:var(--edge-strong);background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(190,212,242,.58))}
+.k.on .z-m{color:var(--accent)}
+.caps.on .cap::after{content:"";position:absolute;left:9px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+
+.z{position:absolute;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:transparent;
+  font:500 15px/1 var(--font);color:var(--ink);cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
+.z:hover{background:rgba(47,95,166,.08)}
+.z[hidden]{display:none!important}
+.z[data-act="none"]{cursor:default}
+.z-en{color:var(--en)}.z-ru{color:var(--ru)}.z-kz{color:var(--kz)}
+.z-en,.z-ru,.z-kz{display:none}
+.z-m{inset:0;color:#3a4558;font-size:13px;border-radius:13px}
+.fn .z-m{font-size:12px;color:var(--muted)}
+.num .z-m{font-size:19px;color:var(--ink)}
+.z-g{inset:0;font-size:24px}
+
+.board[data-lang="all"] .z-en{display:flex;inset:0 0 46% 0;font-size:20px}
+.board[data-lang="all"] .k.r0 .z-en{inset:0;font-size:22px}
+.board[data-lang="all"] .z-ru{display:flex;left:0;bottom:0;width:50%;height:46%}
+.board[data-lang="all"] .z-kz{display:flex;right:0;bottom:0;width:50%;height:46%}
+.board[data-lang="all"] .k.r1 .z-ru,.board[data-lang="all"] .k.r1 .z-kz{left:0;right:0;width:100%}
+.board[data-lang="en"] .z-en{display:flex;inset:0;font-size:26px}
+.board[data-lang="ru"] .z-ru{display:flex;inset:0;font-size:26px}
+.board[data-lang="kz"] .z-kz{display:flex;inset:0;font-size:26px}
+.board[data-lang="kz"] .k.has-leg .z-kz{inset:0 42% 42% 0}
+.board[data-lang="kz"] .z-en{display:flex;right:0;bottom:0;width:42%;height:42%;font-size:14px;color:var(--muted);background:rgba(22,27,36,.05)}
+
+.panel{position:absolute;inset:0;display:none;padding-top:39px}
+.panel .row{display:grid;grid-template-columns:repeat(60,1fr);height:62px;width:930px;margin-inline:auto}
+.board.symopen .panel{display:block}
+.board.symopen .grid{visibility:hidden;pointer-events:none}
+
+
+/* embedded inside the island cabin window */
+.embed body{padding-block:12px 4px}
+.embed .wrap{gap:12px}
+.embed h1{font-size:22px}
+.embed textarea{height:92px;font-size:20px;padding:12px 18px 40px}
+.embed .stage{padding-bottom:6px}
+@media (prefers-reduced-motion:reduce){.cap{transition:none}}
+@media (max-width:520px){h1{font-size:24px}textarea{font-size:19px;height:120px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Birzhan’s Keyboard</h1>
+    <div class="seg" role="group" aria-label="Язык клавиатуры">
+      <button type="button" data-lang="all" aria-pressed="true"><span class="dots"><i class="d-en"></i><i class="d-ru"></i><i class="d-kz"></i></span>Все</button>
+      <button type="button" data-lang="kz" aria-pressed="false"><i class="d-kz"></i>Қазақша</button>
+      <button type="button" data-lang="ru" aria-pressed="false"><i class="d-ru"></i>Русский</button>
+      <button type="button" data-lang="en" aria-pressed="false"><i class="d-en"></i>English</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <textarea id="out" inputmode="none" spellcheck="false" autocomplete="off" aria-label="Текст" placeholder="Type here · Мұнда жазыңыз · Пишите здесь"></textarea>
+    <div class="acts">
+      <button type="button" class="act" id="symBtn" aria-pressed="false">Символы</button>
+      <button type="button" class="act" id="copyBtn">Копировать</button>
+      <button type="button" class="act" id="clearBtn">Очистить</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="scaler" id="scaler">
+      <div class="board" id="board" data-lang="all">
+        <div class="grid" id="grid"></div>
+        <div class="panel" id="panel"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ta = document.getElementById('out');
+  const board = document.getElementById('board');
+  const stage = document.getElementById('stage');
+  const scaler = document.getElementById('scaler');
+  const gridEl = document.getElementById('grid');
+  const panelEl = document.getElementById('panel');
+  const DESIGN_W = 1426;
+  const st = { lang: 'all', caps: false, shift: false, held: false, sym: false };
+
+  /* K = text key with an English, Russian and Kazakh layer; M = other key; G = gap (units) */
+  const K = (c, en, ru, kz, w) => ({ c, t: 'k', w: w || 1, en, ru, kz });
+  const KL = (c, e, r) => K(c, [e, e.toUpperCase()], [r, r.toUpperCase()], [r, r.toUpperCase()]);
+  const M = (c, label, w, act, o) => Object.assign({ c, t: 'm', w: w || 1, label, act }, o || {});
+  const G = (w) => ({ t: 'gap', w });
+  const FN = { cls: 'fn' };
+  const NUM = (c, label, w, o) => M(c, label, w, 'ch', Object.assign({ ch: label, cls: 'num' }, o || {}));
+  const fkeys = (from) => [1, 2, 3, 4].map((i) => M('F' + (from + i - 1), 'F' + (from + i - 1), 1, 'none', FN));
+
+  const LAYOUT = [
+    { r: 1, items: [
+      M('Escape', 'Esc', 1, 'none', FN), G(1),
+      ...fkeys(1), G(0.5), ...fkeys(5), G(0.5), ...fkeys(9), G(0.5),
+      M('PrintScreen', 'PrtSc', 1, 'none', FN), M('ScrollLock', 'ScrLk', 1, 'none', FN), M('Pause', 'Pause', 1, 'none', FN)
+    ] },
+    { r: 3, items: [
+      K('Backquote', ['`', '~'], ['ё', 'Ё'], ['(', ')']),
+      K('Digit1', ['1', '!'], ['1', '!'], ['"', '!']),
+      K('Digit2', ['2', '@'], ['2', '"'], ['ә', 'Ә']),
+      K('Digit3', ['3', '#'], ['3', '№'], ['і', 'І']),
+      K('Digit4', ['4', '$'], ['4', ';'], ['ң', 'Ң']),
+      K('Digit5', ['5', '%'], ['5', '%'], ['ғ', 'Ғ']),
+      K('Digit6', ['6', '^'], ['6', ':'], [',', ';']),
+      K('Digit7', ['7', '&'], ['7', '?'], ['.', ':']),
+      K('Digit8', ['8', '*'], ['8', '*'], ['ү', 'Ү']),
+      K('Digit9', ['9', '('], ['9', '('], ['ұ', 'Ұ']),
+      K('Digit0', ['0', ')'], ['0', ')'], ['қ', 'Қ']),
+      K('Minus', ['-', '_'], ['-', '_'], ['ө', 'Ө']),
+      K('Equal', ['=', '+'], ['=', '+'], ['һ', 'Һ']),
+      M('Backspace', 'Backspace', 2, 'bs'), G(0.5),
+      M('Insert', 'Insert', 1, 'none', FN), M('Home', 'Home', 1, 'home', FN), M('PageUp', 'PgUp', 1, 'top', FN), G(0.5),
+      M('NumLock', 'NumLk', 1, 'none', FN), NUM('NumpadDivide', '/'), NUM('NumpadMultiply', '*'), NUM('NumpadSubtract', '-')
+    ] },
+    { r: 4, items: [
+      M('Tab', 'Tab', 1.5, 'tab'),
+      KL('KeyQ', 'q', 'й'), KL('KeyW', 'w', 'ц'), KL('KeyE', 'e', 'у'), KL('KeyR', 'r', 'к'), KL('KeyT', 't', 'е'),
+      KL('KeyY', 'y', 'н'), KL('KeyU', 'u', 'г'), KL('KeyI', 'i', 'ш'), KL('KeyO', 'o', 'щ'), KL('KeyP', 'p', 'з'),
+      K('BracketLeft', ['[', '{'], ['х', 'Х'], ['х', 'Х']),
+      K('BracketRight', [']', '}'], ['ъ', 'Ъ'], ['ъ', 'Ъ']),
+      K('Backslash', ['\\', '|'], ['\\', '/'], ['\\', '/'], 1.5), G(0.5),
+      M('Delete', 'Delete', 1, 'del', FN), M('End', 'End', 1, 'end', FN), M('PageDown', 'PgDn', 1, 'bottom', FN), G(0.5),
+      NUM('Numpad7', '7'), NUM('Numpad8', '8'), NUM('Numpad9', '9'), NUM('NumpadAdd', '+', 1, { h: 2 })
+    ] },
+    { r: 5, items: [
+      M('CapsLock', 'Caps', 1.75, 'caps'),
+      KL('KeyA', 'a', 'ф'), KL('KeyS', 's', 'ы'), KL('KeyD', 'd', 'в'), KL('KeyF', 'f', 'а'), KL('KeyG', 'g', 'п'),
+      KL('KeyH', 'h', 'р'), KL('KeyJ', 'j', 'о'), KL('KeyK', 'k', 'л'), KL('KeyL', 'l', 'д'),
+      K('Semicolon', [';', ':'], ['ж', 'Ж'], ['ж', 'Ж']),
+      K('Quote', ["'", '"'], ['э', 'Э'], ['э', 'Э']),
+      M('Enter', 'Enter', 2.25, 'enter'), G(0.5), G(3), G(0.5),
+      NUM('Numpad4', '4'), NUM('Numpad5', '5'), NUM('Numpad6', '6')
+    ] },
+    { r: 6, items: [
+      M('ShiftLeft', 'Shift', 2.25, 'shift'),
+      KL('KeyZ', 'z', 'я'), KL('KeyX', 'x', 'ч'), KL('KeyC', 'c', 'с'), KL('KeyV', 'v', 'м'), KL('KeyB', 'b', 'и'),
+      KL('KeyN', 'n', 'т'), KL('KeyM', 'm', 'ь'),
+      K('Comma', [',', '<'], ['б', 'Б'], ['б', 'Б']),
+      K('Period', ['.', '>'], ['ю', 'Ю'], ['ю', 'Ю']),
+      K('Slash', ['/', '?'], ['.', ','], ['№', '?']),
+      M('ShiftRight', 'Shift', 2.75, 'shift'), G(0.5), G(1), M('ArrowUp', '↑', 1, 'up'), G(1), G(0.5),
+      NUM('Numpad1', '1'), NUM('Numpad2', '2'), NUM('Numpad3', '3'), NUM('NumpadEnter', 'Enter', 1, { act: 'enter', h: 2, cls: 'fn' })
+    ] },
+    { r: 7, items: [
+      M('ControlLeft', 'Ctrl', 1.25, 'none', FN), M('MetaLeft', 'Win', 1.25, 'none', FN), M('AltLeft', 'Alt', 1.25, 'none', FN),
+      M('Space', 'Space', 6.25, 'space'),
+      M('AltRight', 'Alt', 1.25, 'none', FN), M('MetaRight', 'Win', 1.25, 'none', FN), M('ContextMenu', 'Menu', 1.25, 'none', FN), M('ControlRight', 'Ctrl', 1.25, 'none', FN),
+      G(0.5), M('ArrowLeft', '←', 1, 'left'), M('ArrowDown', '↓', 1, 'down'), M('ArrowRight', '→', 1, 'right'), G(0.5),
+      NUM('Numpad0', '0', 2), NUM('NumpadDecimal', '.')
+    ] }
+  ];
+
+  const PANEL = [
+    '€ ₸ ₽ £ ¥ ¢ № § © ® ™ ° ± × ÷',
+    '≈ ≠ ≤ ≥ ∞ √ π « » „ “ ” ‘ ’ …',
+    '— – • · ✓ ✗ ← → ↑ ↓ ♥ ★ ‰ ¶ †',
+    '😀 😂 😊 😍 😎 🤔 😢 😡 👍 🙏 ❤️ 🔥 🎉 ✨ 💯'
+  ];
+
+  const els = {};
+  const alpha = (s) => /\p{L}/u.test(s);
+
+  function makeKey(d) {
+    const k = document.createElement('div');
+    k.className = 'k ' + d.t + (d.cls ? ' ' + d.cls : '') + (d.c === 'CapsLock' ? ' caps' : '');
+    const cap = document.createElement('div');
+    cap.className = 'cap';
+    k.appendChild(cap);
+    const z = {};
+    const add = (n) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.className = 'z z-' + n;
+      cap.appendChild(b);
+      z[n] = b;
+      return b;
+    };
+    if (d.t === 'm') {
+      const b = add('m');
+      b.dataset.act = d.act;
+      if (d.ch) b.dataset.ch = d.ch;
+      b.textContent = d.label;
+      b.setAttribute('aria-label', d.label);
+    } else if (d.t === 'g') {
+      add('g').textContent = d.g;
+    } else {
+      add('en'); add('ru'); add('kz');
+      d.fa = { en: alpha(d.en[0]), ru: alpha(d.ru[0]), kz: alpha(d.kz[0]) };
+    }
+    return { k, def: d, z };
+  }
+
+  LAYOUT.forEach((row) => {
+    let col = 1;
+    row.items.forEach((d) => {
+      const span = Math.round(d.w * 4);
+      if (d.t !== 'gap') {
+        const o = makeKey(d);
+        o.k.style.gridColumn = col + ' / span ' + span;
+        o.k.style.gridRow = row.r + ' / span ' + (d.h || 1);
+        gridEl.appendChild(o.k);
+        els[d.c] = o;
+      }
+      col += span;
+    });
+  });
+
+  (() => {
+    const addRow = (items) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      let col = 1;
+      items.forEach((d) => {
+        const span = Math.round(d.w * 4);
+        const o = makeKey(d);
+        o.k.style.gridColumn = col + ' / span ' + span;
+        row.appendChild(o.k);
+        col += span;
+      });
+      panelEl.appendChild(row);
+    };
+    PANEL.forEach((line) => addRow(line.split(' ').map((g) => ({ t: 'g', w: 1, g }))));
+    addRow([
+      { t: 'm', w: 2, label: 'ABC', act: 'abc' },
+      { t: 'm', w: 8, label: 'Space', act: 'space' },
+      { t: 'm', w: 3, label: 'Backspace', act: 'bs' },
+      { t: 'm', w: 2, label: 'Enter', act: 'enter' }
+    ]);
+  })();
+
+  const pickG = (d, layer, sh, cx) => d[layer][(d.fa[layer] ? cx : sh) ? 1 : 0];
+
+  function update() {
+    const sh = st.shift || st.held;
+    const cx = st.caps !== sh;
+    board.dataset.lang = st.lang;
+    for (const code in els) {
+      const o = els[code], d = o.def, z = o.z;
+      if (d.t === 'm') {
+        const on = d.act === 'shift' ? sh : d.act === 'caps' ? st.caps : false;
+        o.k.classList.toggle('on', on);
+        continue;
+      }
+      const enG = pickG(d, 'en', sh, cx);
+      const ruG = pickG(d, 'ru', sh, cx);
+      const kzG = pickG(d, 'kz', sh, cx);
+      z.en.textContent = enG;
+      z.ru.textContent = ruG;
+      z.kz.textContent = kzG;
+      const ruShow = d.fa.ru || ruG !== enG;
+      const kzShow = kzG !== enG;
+      const legend = !d.fa.en && enG !== kzG;
+      z.en.hidden = false; z.ru.hidden = false; z.kz.hidden = false;
+      o.k.classList.remove('r0', 'r1', 'has-leg');
+      if (st.lang === 'all') {
+        z.ru.hidden = !ruShow;
+        z.kz.hidden = !kzShow;
+        if (!ruShow && !kzShow) o.k.classList.add('r0');
+        else if (ruShow !== kzShow) o.k.classList.add('r1');
+      } else if (st.lang === 'kz') {
+        z.en.hidden = !legend;
+        if (legend) o.k.classList.add('has-leg');
+      }
+    }
+  }
+
+  /* text editing */
+  function insert(t) {
+    ta.focus({ preventScroll: true });
+    let ok = false;
+    try { ok = document.execCommand('insertText', false, t); } catch (_) {}
+    if (!ok) {
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      ta.setRangeText(t, s, e, 'end');
+    }
+    if (st.shift) { st.shift = false; update(); }
+  }
+  function backspace() {
+    ta.focus({ preventScroll: true });
+    let ok = false;
+    try { ok = document.execCommand('delete'); } catch (_) {}
+    if (ok) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (s !== e) { ta.setRangeText('', s, e, 'end'); return; }
+    if (s > 0) {
+      const c = ta.value.charCodeAt(s - 1);
+      const n = (c >= 0xDC00 && c <= 0xDFFF && s > 1) ? 2 : 1;
+      ta.setRangeText('', s - n, s, 'end');
+    }
+  }
+  function forwardDelete() {
+    ta.focus({ preventScroll: true });
+    let ok = false;
+    try { ok = document.execCommand('forwardDelete'); } catch (_) {}
+    if (ok) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (s !== e) ta.setRangeText('', s, e, 'end');
+    else if (s < ta.value.length) ta.setRangeText('', s, s + 1, 'end');
+  }
+  function caret(p) {
+    ta.focus({ preventScroll: true });
+    p = Math.max(0, Math.min(ta.value.length, p));
+    ta.setSelectionRange(p, p);
+  }
+  function move(dir) {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    caret(s !== e ? (dir < 0 ? s : e) : s + dir);
+  }
+  function moveLine(dir) {
+    const v = ta.value, pos = ta.selectionStart;
+    const ls = v.lastIndexOf('\n', pos - 1) + 1;
+    const col = pos - ls;
+    if (dir < 0) {
+      if (ls === 0) { caret(0); return; }
+      const pls = v.lastIndexOf('\n', ls - 2) + 1;
+      caret(Math.min(pls + col, ls - 1));
+    } else {
+      const le = v.indexOf('\n', pos);
+      if (le === -1) { caret(v.length); return; }
+      const nle = v.indexOf('\n', le + 1);
+      caret(Math.min(le + 1 + col, nle === -1 ? v.length : nle));
+    }
+  }
+  function lineEdge(end) {
+    const v = ta.value, pos = ta.selectionStart;
+    if (!end) caret(v.lastIndexOf('\n', pos - 1) + 1);
+    else { const le = v.indexOf('\n', pos); caret(le === -1 ? v.length : le); }
+  }
+  function setSym(v) {
+    st.sym = v;
+    board.classList.toggle('symopen', v);
+    symBtn.setAttribute('aria-pressed', String(v));
+  }
+  function act(a, b) {
+    switch (a) {
+      case 'none': break;
+      case 'bs': backspace(); break;
+      case 'del': forwardDelete(); break;
+      case 'tab': insert('\t'); break;
+      case 'enter': insert('\n'); break;
+      case 'space': insert(' '); break;
+      case 'ch': insert(b.dataset.ch); break;
+      case 'left': move(-1); break;
+      case 'right': move(1); break;
+      case 'up': moveLine(-1); break;
+      case 'down': moveLine(1); break;
+      case 'home': lineEdge(false); break;
+      case 'end': lineEdge(true); break;
+      case 'top': caret(0); break;
+      case 'bottom': caret(ta.value.length); break;
+      case 'shift': st.shift = !st.shift; update(); break;
+      case 'caps': st.caps = !st.caps; update(); break;
+      case 'abc': setSym(false); break;
+    }
+  }
+  function fire(b) {
+    const a = b.dataset.act;
+    if (a) { act(a, b); return; }
+    const g = b.textContent;
+    if (g) insert(g);
+  }
+
+  /* on-screen pointer input */
+  const REPEAT = { bs: 1, del: 1, space: 1, left: 1, right: 1, up: 1, down: 1 };
+  const downSet = new Set();
+  let repT = null, repI = null;
+  function release() {
+    downSet.forEach((k) => k.classList.remove('down'));
+    downSet.clear();
+    clearTimeout(repT); clearInterval(repI);
+  }
+  board.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('.z');
+    if (!b) return;
+    ev.preventDefault();
+    const k = b.closest('.k');
+    k.classList.add('down');
+    downSet.add(k);
+    fire(b);
+    const a = b.dataset.act;
+    if (a && REPEAT[a]) {
+      clearTimeout(repT); clearInterval(repI);
+      repT = setTimeout(() => { repI = setInterval(() => fire(b), 55); }, 420);
+    }
+  });
+  board.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  /* physical keyboard: highlight keys, and type the chosen layout by key position when one language is selected.
+     In Russian and Kazakh, holding Alt types the English character of the same key (digits, symbols). */
+  addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const o = els[e.code];
+    if (o) o.k.classList.add('down');
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { st.held = true; update(); }
+    if (e.code === 'CapsLock') { st.caps = e.getModifierState('CapsLock'); update(); }
+    if (!o) return;
+    const ae = document.activeElement;
+    if (!ae || ae === document.body) ta.focus({ preventScroll: true });
+    if (o.def.t !== 'k' || st.lang === 'all') return;
+    const gr = e.getModifierState('AltGraph');
+    if (e.metaKey || (e.ctrlKey && !gr)) return;
+    const sh = e.shiftKey;
+    const cx = e.getModifierState('CapsLock') !== sh;
+    const layer = (st.lang === 'en' || e.altKey || gr) ? 'en' : st.lang;
+    const g = pickG(o.def, layer, sh, cx);
+    if (!g) return;
+    e.preventDefault();
+    insert(g);
+  });
+  addEventListener('keyup', (e) => {
+    const o = els[e.code];
+    if (o) o.k.classList.remove('down');
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { st.held = e.shiftKey; update(); }
+    if (e.code === 'CapsLock') { st.caps = e.getModifierState('CapsLock'); update(); }
+  });
+  addEventListener('blur', () => {
+    st.held = false;
+    document.querySelectorAll('.k.down').forEach((k) => k.classList.remove('down'));
+    release();
+    update();
+  });
+
+  /* language switch and text actions */
+  const segBtns = document.querySelectorAll('.seg button');
+  segBtns.forEach((b) => {
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      st.lang = b.dataset.lang;
+      segBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      update();
+      ta.focus({ preventScroll: true });
+    });
+  });
+  const symBtn = document.getElementById('symBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  [symBtn, copyBtn, clearBtn].forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));
+  symBtn.addEventListener('click', () => setSym(!st.sym));
+  clearBtn.addEventListener('click', () => { ta.value = ''; ta.focus({ preventScroll: true }); });
+  let copyTimer = null;
+  copyBtn.addEventListener('click', async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(ta.value); ok = true; }
+    catch (_) {
+      try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch (__) {}
+    }
+    copyBtn.textContent = ok ? 'Скопировано' : 'Выделите и скопируйте';
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyBtn.textContent = 'Копировать'; }, 1500);
+  });
+
+  /* scale the 1426px keyboard to the available width */
+  function fit() {
+    const cs = getComputedStyle(stage);
+    const w = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const s = Math.max(0.5, Math.min(1, w / DESIGN_W));
+    board.style.transform = 'scale(' + s + ')';
+    scaler.style.width = (DESIGN_W * s) + 'px';
+    scaler.style.height = (board.offsetHeight * s) + 'px';
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(stage);
+  addEventListener('resize', fit);
+
+  /* embedded in the island: Escape closes the cabin window, and the island can hand focus to the text field */
+  if (window.parent !== window) {
+    document.documentElement.classList.add('embed');
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { try { window.parent.postMessage({ type: 'keyboard-escape' }, '*'); } catch (_) {} }
+    });
+    addEventListener('message', (e) => {
+      if (e.source === window.parent && e.data && e.data.type === 'keyboard-focus') ta.focus({ preventScroll: true });
+    });
+  }
+
+  update();
+  fit();
+  try { ta.focus({ preventScroll: true }); } catch (_) {}
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091e27">
+  <meta name="description" content="Маленький ночной остров. Свет маяка, шёпот волн и никуда не нужно спешить. Интерактивная 3D-диорама.">
+  <title>Birzhan’s Island · Интерактивная диорама</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%230e3038'/%3E%3Cpath d='M18 39l3-24h6l3 24M19 29h10M20 22h8M18 15h12M20 9h8v6h-8zM18 9l6-5 6 5' fill='none' stroke='%23e8ddbd' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root { color-scheme: dark; --ink: #eee9da; --muted: #8babae; --line: rgba(177,205,199,.15); --night: #091e27; --mint: #b5c8a5; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { background: var(--night); color: var(--ink); font-family: 'Manrope', sans-serif; -webkit-font-smoothing: antialiased; }
+    button, input { font: inherit; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid #d1d8ae; outline-offset: 6px; }
+    button:disabled { cursor: default; }
+    [hidden] { display: none !important; }
+    svg { flex-shrink: 0; }
+    #app, #scene { position: fixed; inset: 0; }
+    #scene { background: var(--night); }
+    #scene canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity 1.5s ease; }
+    #scene.ready canvas { opacity: 1; }
+    #scene canvas.dragging { cursor: grabbing !important; }
+    .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 60% 46%, transparent 35%, rgba(3,13,20,.25) 100%); }
+    #ui { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+    .header { position: absolute; left: 3.65%; right: 3.65%; top: 30px; display: flex; justify-content: space-between; align-items: center; gap: 24px; pointer-events: auto; animation: arrive .9s ease both; }
+    .brand { display: flex; align-items: center; gap: 13px; color: var(--ink); text-decoration: none; }
+    .brand-mark { width: 38px; height: 43px; color: #dfd9bf; }
+    .brand-name { display: block; font-weight: 800; font-size: 12px; letter-spacing: 2.4px; text-transform: uppercase; }
+    .brand-caption { display: block; margin-top: 5px; font-size: 8px; font-weight: 600; letter-spacing: 2.1px; color: #78979b; text-transform: uppercase; }
+    .header-tools { display: flex; align-items: center; gap: 26px; }
+    .sound-control { display: flex; align-items: center; gap: 11px; }
+    .sound-label { color: #9bb2b2; font-size: 11px; font-weight: 500; }
+    .icon-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: rgba(10,32,40,.24); color: #c5d2cb; width: 39px; height: 39px; transition: color .2s, border-color .2s, background .2s, transform .2s; }
+    .icon-button:hover { color: #f5efdb; border-color: #76908a; background: rgba(85,119,108,.15); }
+    .icon-button:active { transform: scale(.94); }
+    .icon-button svg { width: 17px; height: 17px; }
+    .sound-on, .sound-off { display: none; }
+    #sound-toggle[data-playing="true"] .sound-on, #sound-toggle[data-playing="false"] .sound-off { display: block; }
+    .volume { width: 59px; height: 18px; background: transparent; accent-color: #c4cbb0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+    .volume::-webkit-slider-runnable-track { height: 2px; border-radius: 2px; background: #47605e; }
+    .volume::-webkit-slider-thumb { -webkit-appearance: none; width: 7px; height: 7px; margin-top: -2.5px; border-radius: 50%; background: #cbd0b5; }
+    .volume::-moz-range-track { height: 2px; background: #47605e; }
+    .volume::-moz-range-thumb { height: 7px; width: 7px; border: 0; background: #cbd0b5; }
+    .language { position: relative; padding-left: 25px; border-left: 1px solid var(--line); }
+    .language-toggle { display: flex; align-items: center; gap: 9px; padding: 9px 0 9px 5px; border: 0; color: #dedfcf; background: none; font-size: 11px; font-weight: 700; letter-spacing: .5px; }
+    .language-toggle svg { width: 10px; height: 10px; opacity: .65; transition: transform .2s; }
+    .language-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .language-menu { position: absolute; top: 45px; right: -9px; width: 151px; border: 1px solid #37514f; border-radius: 12px; padding: 5px; background: #112e36; box-shadow: 0 15px 40px #04151a80; }
+    .language-menu button { display: flex; justify-content: space-between; width: 100%; padding: 10px; border: 0; border-radius: 7px; background: none; color: #cdd7cc; font-size: 12px; text-align: left; }
+    .language-menu button:hover, .language-menu button[aria-checked="true"] { background: #26453f; }
+    .language-menu small { color: #8da49c; font-size: 10px; }
+    .intro { position: absolute; top: 26%; left: 5.7%; width: 350px; transition: opacity .65s, transform .9s cubic-bezier(.2,.7,.3,1); }
+    .eyebrow { display: flex; align-items: center; gap: 9px; color: #a0b4a5; font-weight: 600; font-size: 9px; line-height: 1.5; letter-spacing: 2.3px; text-transform: uppercase; animation: arrive 1s .1s both; }
+    .eyebrow::before { content: ''; width: 18px; height: 1px; background: #99ae91; }
+    h1 { margin: 24px 0 22px; font-size: clamp(66px, 6.5vw, 100px); line-height: 1.025; letter-spacing: -.065em; font-weight: 500; animation: arrive 1.2s .2s both; }
+    h1 > span { display: block; }
+    .title-dot { color: #a7b48d; }
+    /* Wordmark: the "I" of Island is the lighthouse */
+    h1, .brand-name { font-family: 'Bricolage Grotesque', 'Manrope', sans-serif; }
+    h1 { letter-spacing: -.04em; font-weight: 700; font-variation-settings: 'opsz' 96; }
+    h1 > span + span { margin-top: .04em; }
+    .lh-i { display: inline-block; height: .86em; width: .344em; margin: 0 .035em 0 .015em; vertical-align: baseline; overflow: visible; fill: currentColor; }
+    .lh-i .band, .lh-i .roof { fill: #c5543d; }
+    .lh-i .door { fill: var(--night); }
+    .lh-i .lamp { fill: #ffcd7c; filter: drop-shadow(0 0 5px #ffcd7ccc); animation: lamp 3.4s ease-in-out infinite; }
+    @keyframes lamp { 50% { opacity: .72; } }
+    @media (prefers-reduced-motion: reduce) { .lh-i .lamp { animation: none; } }
+    .intro-description { margin: 0; color: #9fb4b3; font-size: 13px; line-height: 1.95; font-weight: 400; animation: arrive 1.2s .35s both; }
+    .intro-description span { display: block; }
+    .enter-button { margin-top: 31px; padding: 0 8px 0 23px; height: 49px; display: inline-flex; gap: 22px; align-items: center; background: #e0e1c9; border: 1px solid #e0e1c9; border-radius: 30px; color: #213b36; font-size: 11px; font-weight: 800; letter-spacing: .1px; pointer-events: auto; transition: background .25s, transform .25s; animation: arrive 1.2s .5s both; }
+    .enter-button:hover { background: #f0ebd7; transform: translateY(-2px); }
+    .enter-arrow { display: flex; align-items: center; justify-content: center; width: 31px; height: 31px; border: 1px solid #9ca78e; border-radius: 50%; transition: transform .3s; }
+    .enter-button:hover .enter-arrow { transform: rotate(-35deg); }
+    .enter-arrow svg { width: 15px; height: 15px; }
+    .is-exploring .intro { opacity: 0; transform: translate(-24px, 0); pointer-events: none; }
+    .is-exploring .intro button { pointer-events: none; }
+    .footer { position: absolute; bottom: 28px; left: 3.65%; right: 3.65%; display: flex; align-items: center; justify-content: space-between; gap: 20px; animation: arrive 1s .6s both; }
+    .footer-note { display: flex; gap: 9px; align-items: center; font-size: 10px; color: #789593; letter-spacing: .2px; }
+    .footer-note svg { width: 15px; height: 15px; opacity: .8; }
+    .controls-hint { display: flex; align-items: center; gap: 15px; color: #94aaa6; font-size: 10px; }
+    .hint-item { display: flex; gap: 8px; align-items: center; }
+    .hint-item svg { width: 15px; height: 18px; color: #a4b7ac; opacity: .8; }
+    .hint-dot { width: 2px; height: 2px; border-radius: 50%; background: #6e8883; }
+    .touch-hint { display: none; }
+    .reset-button { pointer-events: auto; display: flex; align-items: center; gap: 9px; padding: 9px 0 9px 12px; border: 0; background: transparent; color: #bac8bb; font-size: 10px; transition: color .2s; white-space: nowrap; }
+    .reset-button svg { height: 15px; width: 15px; transition: transform .5s; }
+    .reset-button:hover { color: #f2ebd9; }
+    .reset-button:hover svg { transform: rotate(-55deg); }
+    .zoom-tools { pointer-events: auto; position: absolute; right: 3.65%; bottom: 107px; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+    .zoom-tools .icon-button { width: 34px; height: 34px; background: rgba(7,26,34,.35); }
+    .zoom-tools .icon-button svg { width: 14px; height: 14px; }
+    .help-button { margin-top: 7px; font-size: 12px; }
+    .label-layer { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+    #tooltip { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; }
+    .speech-bubble { position: relative; padding: 13px 17px; min-width: 140px; max-width: 250px; border: 1px solid #b4c6a34d; border-radius: 17px 17px 17px 5px; background: var(--bubble, #31574e); box-shadow: 0 8px 25px #00101438; animation: bubble-in .38s cubic-bezier(.2,.9,.4,1.3) both; text-align: center; }
+    .speech-bubble::after { content: ''; position: absolute; left: calc(50% - 5px); bottom: -6px; width: 10px; height: 10px; background: var(--bubble, #31574e); border-right: 1px solid #b4c6a34d; border-bottom: 1px solid #b4c6a34d; transform: rotate(45deg); }
+    #tooltip-title { display: block; color: #fff6df; font-size: 14px; font-weight: 800; letter-spacing: -.3px; }
+    #tooltip-description { display: block; margin-top: 4px; color: #eef1df; font-size: 10px; line-height: 1.6; font-weight: 500; }
+    #loader { position: fixed; left: 61%; top: 52%; transform: translate(-50%, -50%); z-index: 4; width: 260px; text-align: center; transition: opacity .6s; }
+    .loading-lighthouse { width: 30px; height: 42px; margin: 0 auto 20px; color: #d7d5b8; opacity: .8; animation: breathe 2s ease-in-out infinite; }
+    .loading-track { width: 65px; height: 1px; margin: 0 auto 14px; background: #2b4848; overflow: hidden; }
+    .loading-track::after { content: ''; display: block; width: 30px; height: 1px; background: #d3d2b0; animation: loading 1.3s ease-in-out infinite; }
+    #loading-label { color: #9db1a8; font-size: 10px; line-height: 1.8; }
+    #retry { display: block; margin: 18px auto 0; border: 1px solid #5d7971; border-radius: 20px; padding: 8px 19px; background: #183a3d; color: #e3e5ce; font-size: 11px; }
+    #modal-layer, #help-layer { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(3,15,22,.58); backdrop-filter: blur(7px); opacity: 0; transition: opacity .22s; }
+    #modal-layer.open, #help-layer.open { opacity: 1; }
+    .object-window, .help-window { position: relative; width: min(590px, 100%); padding: 29px; border: 1px solid #56716880; border-radius: 21px; background: #102d34; box-shadow: 0 35px 120px #010e1766; transform: translateY(15px) scale(.98); transition: transform .35s cubic-bezier(.2,.8,.3,1); }
+    .open .object-window, .open .help-window { transform: translateY(0) scale(1); }
+    .window-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 0 0 24px; }
+    .window-title { margin: 0; font-size: 24px; line-height: 1.4; letter-spacing: -.8px; font-weight: 600; color: #e9e5d2; }
+    .window-close { width: 33px; height: 33px; background: transparent; }
+    .window-close svg { width: 14px; height: 14px; }
+    .window-content { min-height: 275px; max-height: 60dvh; overflow: auto; border: 1px dashed #607b6a55; border-radius: 9px; background: rgba(4,22,29,.15); }
+    /* Cabin window: wide, white keyboard screen (keyboard.html) */
+    #window-cabin { width: min(1280px, 100%); }
+    #cabin-content { min-height: 0; max-height: none; padding: 0; overflow: hidden; border: 1px solid #607b6a55; background: #fff; }
+    #keyboard-frame { display: block; width: 100%; height: min(560px, calc(100dvh - 210px)); min-height: 300px; border: 0; background: #fff; }
+    .help-window { max-width: 520px; }
+    .help-description { font-size: 12px; line-height: 1.9; color: #9db3ab; margin: 0 0 23px; }
+    .object-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+    .object-shortcut { display: flex; align-items: center; justify-content: space-between; padding: 15px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: #dde0cb; font-size: 12px; text-align: left; transition: color .2s; }
+    .object-shortcut:hover { color: #ffcd7c; }
+    .object-shortcut span:last-child { font-size: 10px; color: #809c90; }
+    .help-footnote { margin: 22px 0 0; color: #738f87; font-size: 10px; line-height: 1.8; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .skip-link { position: fixed; left: 20px; top: -100px; z-index: 40; padding: 12px 20px; background: #e5e2c9; color: #173b38; border-radius: 7px; font-size: 12px; }
+    .skip-link:focus { top: 20px; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(13px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bubble-in { 0% { opacity: 0; transform: translateY(9px) scale(.88); } 70% { transform: translateY(-3px) scale(1.03); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes breathe { 50% { opacity: .35; } }
+    @keyframes loading { from { transform: translateX(-31px); } to { transform: translateX(70px); } }
+    @media (min-width: 1800px) { .intro { top: 29%; } .intro-description { font-size: 15px; } .enter-button { height: 53px; font-size: 12px; } }
+    @media (max-width: 1100px) { .footer-note { display: none; } .intro { left: 5%; width: 300px; } h1 { font-size: 76px; } .controls-hint { gap: 12px; } .footer { left: 5%; right: 5%; } }
+    @media (max-width: 900px), (max-aspect-ratio: 1/1) {
+      .header { top: 22px; left: 24px; right: 24px; }
+      .brand { gap: 10px; } .brand-mark { width: 29px; height: 34px; }
+      .brand-name { font-size: 9px; letter-spacing: 1.9px; } .brand-caption { margin-top: 4px; font-size: 6px; letter-spacing: 1.3px; }
+      .header-tools { gap: 15px; } .sound-label { display: none; } .sound-control { gap: 8px; } .volume { width: 35px; height: 26px; }
+      .sound-control .icon-button { width: 33px; height: 33px; } .language { padding-left: 14px; } .language-toggle { font-size: 10px; }
+      .intro { top: 16%; left: 7%; width: 290px; } .eyebrow { font-size: 7px; letter-spacing: 1.7px; }
+      h1 { margin-top: 15px; margin-bottom: 15px; font-size: 61px; line-height: 1.02; }
+      .intro-description { font-size: 11px; line-height: 1.8; }
+      .enter-button { height: 42px; font-size: 10px; padding-left: 19px; gap: 15px; margin-top: 22px; }
+      .enter-arrow { width: 27px; height: 27px; }
+      .footer { left: 24px; right: 24px; bottom: max(22px, env(safe-area-inset-bottom)); gap: 8px; }
+      .controls-hint { display: none; } .touch-hint { display: flex; gap: 8px; align-items: center; font-size: 9px; color: #99b0a5; }
+      .touch-hint svg { width: 16px; height: 20px; }
+      .reset-button { font-size: 9px; gap: 6px; } .zoom-tools { right: 24px; bottom: 90px; }
+      .zoom-tools .zoom-button { display: none; }
+      .zoom-tools .help-button { height: 29px; width: 29px; font-size: 11px; }
+      #loader { left: 50%; top: 65%; }
+      .object-window, .help-window { padding: 22px; border-radius: 17px; }
+      .window-title { font-size: 21px; } .window-content { min-height: 235px; }
+      .window-header { padding-bottom: 20px; } #modal-layer, #help-layer { padding: 20px; }
+    }
+    @media (max-width: 390px) { .header { left: 20px; right: 20px; } .brand-name { font-size: 8px; } .brand-caption { font-size: 5.5px; } .header-tools { gap: 11px; } .intro { top: 15%; } h1 { font-size: 53px; } .footer { left: 20px; right: 20px; } }
+    @media (max-height: 700px) and (min-width: 901px) { .header { top: 22px; } .intro { top: 25%; } h1 { font-size: 65px; margin: 15px 0; } .enter-button { margin-top: 22px; } .footer { bottom: 20px; } }
+    @media (max-height: 700px) and (max-width: 900px) { .intro { top: 13%; } h1 { font-size: 44px; margin: 12px 0; } .intro-description { font-size: 10px; } .enter-button { margin-top: 15px; height: 38px; } }
+    @media (max-height: 480px) { .header { top: 15px; } .brand-caption { display: none; } .intro { top: 28%; } h1 { font-size: 42px; margin: 12px 0; } .intro-description { display: none; } .eyebrow { font-size: 7px; } .enter-button { margin-top: 10px; height: 38px; } .footer { bottom: 12px; } .controls-hint { font-size: 8px; } .window-content { min-height: 100px; max-height: 43dvh; } .object-window, .help-window { max-height: 90dvh; overflow: auto; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#help-button" data-i18n="skip">Перейти к объектам острова</a>
+  <div id="app">
+    <main id="scene" aria-label="Интерактивная 3D-сцена ночного острова" data-i18n-aria="sceneLabel"></main>
+    <div class="vignette"></div>
+    <div id="loader" role="status" aria-live="polite">
+      <svg class="loading-lighthouse" viewBox="0 0 32 44" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 40l4-25h6l4 25M10 32h12M11 24h10M10 15h12M11 8h10v7H11zM9 8l7-5 7 5M6 40h20"/><path d="M4 11H0m32 0h-4M4 4l3 2m18 0 3-2" opacity=".5"/></svg>
+      <div class="loading-track"></div>
+      <p id="loading-label" data-i18n="loading">Зажигаем огни на острове...</p>
+      <button id="retry" hidden data-i18n="retry">Попробовать ещё раз</button>
+    </div>
+    <div id="ui">
+      <header class="header">
+        <a class="brand" href="#" id="brand-home" aria-label="Birzhan’s Island. Начальный вид" data-i18n-aria="brandHome">
+          <svg class="brand-mark" viewBox="0 0 40 46" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M12 41l4-25h8l4 25M13.4 32h13.2M14.7 24h10.6M13 16h14M14 9h12v7H14zM12 9l8-5 8 5M9 41h22"/><path d="M4 12H0m40 0h-4M4 4l4 2m24 0 4-2M2 20l5-2m26 0 5 2" opacity=".45"/></svg>
+          <span><span class="brand-name" data-i18n="brand">Birzhan’s Island</span><span class="brand-caption" data-i18n="brandCaption">Интерактивная диорама</span></span>
+        </a>
+        <div class="header-tools">
+          <div class="sound-control" data-audio-control>
+            <span class="sound-label" data-i18n="islandSounds">Звуки острова</span>
+            <button id="sound-toggle" class="icon-button" type="button" data-playing="false" aria-pressed="false" aria-label="Включить звук" title="Включить звук">
+              <svg class="sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5zM15 8a6 6 0 010 8m3-11a10 10 0 010 14"/></svg>
+              <svg class="sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5zM16 9l5 6m0-6l-5 6"/></svg>
+            </button>
+            <input id="volume" class="volume" type="range" min="0" max="100" value="42" aria-label="Громкость" data-i18n-aria="volume">
+          </div>
+          <div class="language">
+            <button id="language-toggle" class="language-toggle" aria-label="Выбрать язык" data-i18n-aria="language" aria-haspopup="menu" aria-expanded="false"><span id="language-code">RU</span><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 4.5L6 7.5l3-3"/></svg></button>
+            <div id="language-menu" class="language-menu" role="menu" hidden>
+              <button type="button" role="menuitemradio" aria-checked="true" data-lang="ru"><span>Русский</span><small>RU</small></button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-lang="kk"><span>Қазақша</span><small>KZ</small></button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <section class="intro" aria-labelledby="main-title">
+        <div class="eyebrow" data-i18n="eyebrow">Немного ближе к тишине</div>
+        <h1 id="main-title" aria-label="Birzhan’s Island"><span aria-hidden="true">Birzhan’s</span><span aria-hidden="true"><svg class="lh-i" viewBox="0 0 40 100" focusable="false"><path d="M12 34h16l5 66H7z"/><path class="band" d="M10.94 48H29.06L30.12 62H9.88ZM8.97 74H31.03L32.09 88H7.91Z"/><rect x="9" y="30" width="22" height="4" rx="1"/><rect class="lamp" x="14" y="16" width="12" height="14" rx="1.5"/><path class="roof" d="M11 16L20 4L29 16Z"/><circle cx="20" cy="2.6" r="1.6"/><path class="door" d="M17 100V91a3 3 0 0 1 6 0V100Z"/></svg>sland<span class="title-dot">.</span></span></h1>
+        <p class="intro-description"><span data-i18n="descriptionOne">Свет маяка, шёпот волн</span><span data-i18n="descriptionTwo">и никуда не нужно спешить.</span></p>
+        <button class="enter-button" id="enter-button" type="button"><span data-i18n="enter">Исследовать остров</span><span class="enter-arrow"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12m-5-5l5 5-5 5"/></svg></span></button>
+      </section>
+      <div class="zoom-tools" aria-label="Управление сценой" data-i18n-aria="sceneControls">
+        <button id="zoom-in" class="icon-button zoom-button" type="button" aria-label="Приблизить" data-i18n-aria="zoomIn" title="Приблизить"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 10h12M10 4v12"/></svg></button>
+        <button id="zoom-out" class="icon-button zoom-button" type="button" aria-label="Отдалить" data-i18n-aria="zoomOut" title="Отдалить"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 10h12"/></svg></button>
+        <button id="help-button" class="icon-button help-button" type="button" aria-label="Как исследовать остров" data-i18n-aria="help" title="Как исследовать остров">?</button>
+      </div>
+      <footer class="footer">
+        <span class="footer-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M3 11a7 7 0 0114 0M3 10v5a2 2 0 002 2h1v-7H5a2 2 0 00-2 2m14-2v5a2 2 0 01-2 2h-1v-7h1a2 2 0 012 2"/></svg><span data-i18n="headphones">Чуть уютнее в наушниках</span></span>
+        <div class="controls-hint" id="controls-hint">
+          <span class="hint-item"><svg viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.15"><rect x="4" y="2" width="10" height="17" rx="5"/><path d="M9 2v7H4"/></svg><span data-i18n="rotateHint">Потяните, чтобы вращать</span></span><i class="hint-dot"></i>
+          <span class="hint-item"><span data-i18n="zoomHint">Колесо для приближения</span></span><i class="hint-dot"></i>
+          <span class="hint-item"><span data-i18n="clickHint">Нажимайте на объекты</span></span>
+        </div>
+        <div class="touch-hint"><svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V4a2 2 0 014 0v8-3a2 2 0 014 0v5-2a2 2 0 014 0v6c0 4-3 6-7 6-2 0-4-1-5-3L3 13a1.8 1.8 0 013-2l2 3" transform="scale(.8) translate(1 1)"/></svg><span data-i18n="touchHint">Вращайте и касайтесь объектов</span></div>
+        <button class="reset-button" id="reset-view" type="button" title="Начальный вид · R"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a6.5 6.5 0 116 8.5M4 3v5h5"/></svg><span data-i18n="reset">Вернуть вид</span></button>
+      </footer>
+    </div>
+    <div id="tooltip" role="tooltip" hidden><div class="speech-bubble"><span id="tooltip-title"></span><span id="tooltip-description"></span></div></div>
+    <p class="sr-only" id="keyboard-hint" data-i18n="keyboardHint">Объекты: клавиши 1–6. Enter открывает выбранный объект. R возвращает начальный вид. Escape закрывает окно. Клавиши со стрелками перемещают камеру.</p>
+    <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Add your content to the matching *-content container. Object IDs stay language-independent. -->
+  <div id="modal-layer" hidden>
+    <section id="window-cabin" class="object-window" role="dialog" aria-modal="true" aria-labelledby="cabin-title" data-window="cabin" hidden>
+      <div class="window-header"><h2 id="cabin-title" class="window-title" data-object-title="cabin">Домик смотрителя</h2><button class="icon-button window-close" data-close type="button" aria-label="Закрыть окно" data-i18n-aria="close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <div id="cabin-content" class="window-content"><iframe id="keyboard-frame" title="Birzhan’s Keyboard" data-src="keyboard.html"></iframe></div>
+    </section>
+    <section id="window-lighthouse" class="object-window" role="dialog" aria-modal="true" aria-labelledby="lighthouse-title" data-window="lighthouse" hidden>
+      <div class="window-header"><h2 id="lighthouse-title" class="window-title" data-object-title="lighthouse">Старый маяк</h2><button class="icon-button window-close" data-close type="button" aria-label="Закрыть окно" data-i18n-aria="close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <div id="lighthouse-content" class="window-content"></div>
+    </section>
+    <section id="window-boat" class="object-window" role="dialog" aria-modal="true" aria-labelledby="boat-title" data-window="boat" hidden>
+      <div class="window-header"><h2 id="boat-title" class="window-title" data-object-title="boat">Рыбацкая лодка</h2><button class="icon-button window-close" data-close type="button" aria-label="Закрыть окно" data-i18n-aria="close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <div id="boat-content" class="window-content"></div>
+    </section>
+    <section id="window-campfire" class="object-window" role="dialog" aria-modal="true" aria-labelledby="campfire-title" data-window="campfire" hidden>
+      <div class="window-header"><h2 id="campfire-title" class="window-title" data-object-title="campfire">У костра</h2><button class="icon-button window-close" data-close type="button" aria-label="Закрыть окно" data-i18n-aria="close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <div id="campfire-content" class="window-content"></div>
+    </section>
+    <section id="window-crates" class="object-window" role="dialog" aria-modal="true" aria-labelledby="crates-title" data-window="crates" hidden>
+      <div class="window-header"><h2 id="crates-title" class="window-title" data-object-title="crates">Островные припасы</h2><button class="icon-button window-close" data-close type="button" aria-label="Закрыть окно" data-i18n-aria="close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <div id="crates-content" class="window-content"></div>
+    </section>
+  </div>
+  <div id="help-layer" hidden>
+    <section class="help-window" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="window-header"><h2 id="help-title" class="window-title" data-i18n="helpTitle">Остров не торопит</h2><button class="icon-button window-close" id="help-close" type="button" aria-label="Закрыть окно" data-i18n-aria="close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <p class="help-description" data-i18n="helpDescription">Вращайте остров левой кнопкой мыши, приближайте колесом. Правая кнопка перемещает камеру. Коснитесь любого места ниже или найдите его на острове.</p>
+      <nav class="object-shortcuts" id="object-shortcuts" aria-label="Объекты острова" data-i18n-aria="objectsLabel"></nav>
+      <p class="help-footnote" data-i18n="helpFootnote">Двойной клик приближает объект. На телефоне: один палец вращает, два перемещают и приближают. R возвращает вид, Esc закрывает окно.</p>
+    </section>
+  </div>
+
+  <script>
+    window.islandBooted = false;
+    window.islandFailed = function (error) {
+      if (window.islandBooted) return;
+      const label = document.getElementById('loading-label');
+      label.textContent = document.documentElement.lang === 'kk' ? 'Аралды жүктеу мүмкін болмады. Интернет пен WebGL қолдауын тексеріңіз.' : 'Не удалось загрузить остров. Проверьте интернет и поддержку WebGL в браузере.';
+      document.querySelector('.loading-track').hidden = true;
+      document.getElementById('retry').hidden = false;
+      if (error) console.error('Island initialization:', error);
+    };
+    document.getElementById('retry').addEventListener('click', () => location.reload());
+    window.islandBootTimer = setTimeout(() => window.islandFailed(), 22000);
+  </script>
+  <script type="module">
+    try {
+      const [THREE, { OrbitControls }, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutlinePass }, { OutputPass }, { CSS2DObject, CSS2DRenderer }, { mergeGeometries }] = await Promise.all([
+        import('three'),
+        import('three/addons/controls/OrbitControls.js'),
+        import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/UnrealBloomPass.js'),
+        import('three/addons/postprocessing/OutlinePass.js'),
+        import('three/addons/postprocessing/OutputPass.js'),
+        import('three/addons/renderers/CSS2DRenderer.js'),
+        import('three/addons/utils/BufferGeometryUtils.js')
+      ]);
+
+      const $ = (selector) => document.querySelector(selector);
+      const $$ = (selector) => [...document.querySelectorAll(selector)];
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const dictionary = {
+        ru: {
+          brand: 'Birzhan’s Island', brandCaption: 'Интерактивная диорама', brandHome: 'Birzhan’s Island. Начальный вид',
+          eyebrow: 'Немного ближе к тишине', titleOne: 'Тихий', titleTwo: 'остров',
+          descriptionOne: 'Свет маяка, шёпот волн', descriptionTwo: 'и никуда не нужно спешить.', enter: 'Исследовать остров',
+          islandSounds: 'Звуки острова', volume: 'Громкость', language: 'Выбрать язык', mute: 'Выключить звук', unmute: 'Включить звук',
+          rotateHint: 'Потяните, чтобы вращать', zoomHint: 'Колесо для приближения', clickHint: 'Нажимайте на объекты',
+          touchHint: 'Вращайте и касайтесь объектов', reset: 'Вернуть вид', headphones: 'Чуть уютнее в наушниках',
+          sceneControls: 'Управление сценой', zoomIn: 'Приблизить', zoomOut: 'Отдалить', close: 'Закрыть окно', help: 'Как исследовать остров',
+          helpTitle: 'Остров не торопит', objectsLabel: 'Объекты острова', skip: 'Перейти к объектам острова',
+          helpDescription: 'Вращайте остров левой кнопкой мыши, приближайте колесом. Правая кнопка перемещает камеру. Коснитесь любого места ниже или найдите его на острове.',
+          helpFootnote: 'Двойной клик приближает объект. На телефоне: один палец вращает, два перемещают и приближают. R возвращает вид, Esc закрывает окно.',
+          sceneLabel: 'Интерактивная 3D-сцена ночного острова', loading: 'Зажигаем огни на острове...', retry: 'Попробовать ещё раз',
+          keyboardHint: 'Объекты: клавиши 1–6. Enter открывает выбранный объект. R возвращает начальный вид. Escape закрывает окно. Клавиши со стрелками перемещают камеру.',
+          audioUnavailable: 'Звук недоступен в этом браузере',
+          objects: {
+            cabin: { title: 'Домик смотрителя', description: 'Внутри уютно. Нажмите, чтобы открыть.' },
+            lighthouse: { title: 'Старый маяк', description: 'Фонарная комната и винтовая лестница.' },
+            boat: { title: 'Рыбацкая лодка', description: 'Старые сети и мечты о большом улове.' },
+            campfire: { title: 'У костра', description: 'Тёплое место для тихих историй.' },
+            crates: { title: 'Островные припасы', description: 'Бочки, ящики и маленькие секреты.' },
+            pier: { title: 'Деревянный причал', description: 'Лучшее место послушать море. Двойной клик.' }
+          }
+        },
+        kk: {
+          brand: 'Birzhan’s Island', brandCaption: 'Интерактивті диорама', brandHome: 'Birzhan’s Island. Бастапқы көрініс',
+          eyebrow: 'Тыныштыққа бір қадам жақын', titleOne: 'Тыныш', titleTwo: 'арал',
+          descriptionOne: 'Маяк сәулесі, толқын сыбыры', descriptionTwo: 'және ешқайда асығудың қажеті жоқ.', enter: 'Аралды зерттеу',
+          islandSounds: 'Арал дыбыстары', volume: 'Дыбыс деңгейі', language: 'Тілді таңдау', mute: 'Дыбысты өшіру', unmute: 'Дыбысты қосу',
+          rotateHint: 'Бұру үшін сүйреңіз', zoomHint: 'Жақындату үшін айналдырыңыз', clickHint: 'Нысандарды басыңыз',
+          touchHint: 'Бұрып, нысандарды түртіңіз', reset: 'Бастапқы көрініс', headphones: 'Құлаққаппен одан да жайлы',
+          sceneControls: 'Сахнаны басқару', zoomIn: 'Жақындату', zoomOut: 'Алыстату', close: 'Терезені жабу', help: 'Аралды қалай зерттеуге болады',
+          helpTitle: 'Арал асықтырмайды', objectsLabel: 'Арал нысандары', skip: 'Арал нысандарына өту',
+          helpDescription: 'Аралды тінтуірдің сол жақ батырмасымен бұрыңыз, дөңгелегімен жақындатыңыз. Оң жақ батырма камераны жылжытады. Төмендегі орынды таңдаңыз немесе оны аралдан табыңыз.',
+          helpFootnote: 'Екі рет басу нысанды жақындатады. Телефонда: бір саусақ бұрады, екеуі жылжытады және жақындатады. R көріністі қайтарады, Esc терезені жабады.',
+          sceneLabel: 'Түнгі аралдың интерактивті 3D көрінісі', loading: 'Арал шамдарын жағып жатырмыз...', retry: 'Қайталап көру',
+          keyboardHint: 'Нысандар: 1–6 пернелері. Enter таңдалған нысанды ашады. R бастапқы көріністі қайтарады. Escape терезені жабады. Бағыттау пернелері камераны жылжытады.',
+          audioUnavailable: 'Бұл браузерде дыбыс қолжетімсіз',
+          objects: {
+            cabin: { title: 'Күзетшінің үйі', description: 'Іші жайлы. Ашу үшін басыңыз.' },
+            lighthouse: { title: 'Ескі маяк', description: 'Шам бөлмесі мен бұрандалы баспалдақ.' },
+            boat: { title: 'Балықшы қайығы', description: 'Ескі аулар және мол олжа туралы армандар.' },
+            campfire: { title: 'От басында', description: 'Тыныш әңгімелерге арналған жылы орын.' },
+            crates: { title: 'Арал қорлары', description: 'Бөшкелер, жәшіктер және шағын құпиялар.' },
+            pier: { title: 'Ағаш айлақ', description: 'Теңізді тыңдайтын орын. Екі рет басыңыз.' }
+          }
+        }
+      };
+      let language = 'ru';
+      try { language = localStorage.getItem('quiet-island-language') === 'kk' ? 'kk' : 'ru'; } catch (_) {}
+      const text = () => dictionary[language];
+      const announce = (message) => { $('#announcer').textContent = message; };
+
+      let seed = 3407;
+      const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const range = (a, b) => a + random() * (b - a);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#091e27');
+      scene.fog = new THREE.FogExp2('#091e27', .015);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      const mobile = () => innerWidth <= 900 || innerWidth <= innerHeight;
+      let pixelRatio = Math.min(devicePixelRatio, mobile() ? 1.3 : 1.65);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.16;
+      renderer.domElement.tabIndex = 0;
+      renderer.domElement.setAttribute('aria-describedby', 'keyboard-hint');
+      renderer.domElement.setAttribute('aria-label', text().sceneLabel);
+      $('#scene').appendChild(renderer.domElement);
+      const camera = new THREE.PerspectiveCamera(37.5, innerWidth / innerHeight, .1, 240);
+      const homeTarget = new THREE.Vector3(0, 3.1, .2);
+      const phonePortrait = () => innerWidth < 600 && camera.aspect < .8;
+      function homePosition() {
+        const fit = Math.max(1, .82 / camera.aspect, phonePortrait() ? 1.9 : 1);
+        return new THREE.Vector3(14.5, 14, 19.5).multiplyScalar(fit).add(homeTarget);
+      }
+      camera.position.copy(homePosition());
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(homeTarget);
+      controls.enableDamping = true;
+      controls.dampingFactor = .055;
+      controls.rotateSpeed = .55;
+      controls.zoomSpeed = .8;
+      controls.panSpeed = .7;
+      controls.screenSpacePanning = false;
+      controls.minDistance = 3.3;
+      controls.maxDistance = 76;
+      controls.minPolarAngle = .22;
+      controls.maxPolarAngle = Math.PI / 2 - .09;
+      controls.maxTargetRadius = 13;
+      controls.cursor.copy(homeTarget);
+      controls.touches.ONE = THREE.TOUCH.ROTATE;
+      controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+      controls.listenToKeyEvents(renderer.domElement);
+      controls.update();
+      let exploring = false;
+      const introHorizontalFraming = () => !mobile() || camera.aspect > 1.1 ? .115 : 0;
+      const introVerticalFraming = () => phonePortrait() ? .22 : mobile() ? THREE.MathUtils.clamp((1 - camera.aspect) * .3, 0, .12) : 0;
+      let framing = introHorizontalFraming();
+      let verticalFraming = introVerticalFraming();
+      let lastFraming = -1;
+      function updateFraming(force = false) {
+        const key = framing + verticalFraming * 10;
+        if (force || Math.abs(key - lastFraming) > .0001) {
+          camera.setViewOffset(innerWidth, innerHeight, -innerWidth * framing, -innerHeight * verticalFraming, innerWidth, innerHeight);
+          lastFraming = key;
+        }
+      }
+      updateFraming(true);
+
+      scene.add(new THREE.HemisphereLight('#8fbbcf', '#263c34', 1.65));
+      const moon = new THREE.DirectionalLight('#a4cdd6', 2.65);
+      moon.position.set(-8, 16, 9);
+      moon.castShadow = true;
+      moon.shadow.mapSize.set(1024, 1024);
+      Object.assign(moon.shadow.camera, { left: -12, right: 12, top: 13, bottom: -10, near: .5, far: 45 });
+      moon.shadow.camera.updateProjectionMatrix();
+      moon.shadow.normalBias = .045;
+      moon.shadow.bias = -.00015;
+      moon.shadow.radius = 3;
+      // Refresh the otherwise static moon shadow only while the cabin door moves.
+      moon.shadow.autoUpdate = false;
+      moon.shadow.needsUpdate = true;
+      moon.target.position.set(0, 1, 0);
+      scene.add(moon, moon.target);
+      const rimLight = new THREE.DirectionalLight('#527f83', 1.15);
+      rimLight.position.set(8, 8, -12);
+      scene.add(rimLight);
+
+      const materials = new Map();
+      function mat(color, extra = {}) {
+        const key = color + JSON.stringify(extra);
+        if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: .85, flatShading: true, ...extra }));
+        return materials.get(key);
+      }
+      const unitBox = new THREE.BoxGeometry(1, 1, 1);
+      const stoneGeo = new THREE.IcosahedronGeometry(1, 0);
+      function mesh(geometry, material, parent, position = [0, 0, 0], shadow = true) {
+        const item = new THREE.Mesh(geometry, material);
+        item.position.set(...position);
+        item.castShadow = shadow;
+        item.receiveShadow = true;
+        parent.add(item);
+        return item;
+      }
+      function box(parent, size, position, color, extra = {}) {
+        const item = mesh(unitBox, typeof color === 'string' ? mat(color, extra) : color, parent, position);
+        item.scale.set(...size);
+        return item;
+      }
+      function cylinder(parent, rt, rb, height, position, color, sides = 10, extra = {}) {
+        return mesh(new THREE.CylinderGeometry(rt, rb, height, sides), typeof color === 'string' ? mat(color, extra) : color, parent, position);
+      }
+      function beamBetween(parent, a, b, thickness, material, sides = 5) {
+        const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+        const item = cylinder(parent, thickness, thickness, start.distanceTo(end), [0, 0, 0], material, sides);
+        item.position.copy(start).add(end).multiplyScalar(.5);
+        item.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize());
+        return item;
+      }
+      function light(parent, color, intensity, distance, position) {
+        const point = new THREE.PointLight(color, intensity, distance, 2);
+        point.position.set(...position);
+        parent.add(point);
+        return point;
+      }
+      const cream = mat('#ded5b9');
+      const red = mat('#a84436');
+      const iron = mat('#263c40', { metalness: .65, roughness: .45 });
+      const warmGlow = mat('#ffbf58', { emissive: '#ff9a32', emissiveIntensity: 3.2, roughness: .4 });
+      const brightGlow = mat('#ffda83', { emissive: '#ffc566', emissiveIntensity: 5 });
+      const rayObjects = [];
+      const island = new THREE.Group();
+      scene.add(island);
+      rayObjects.push(island);
+
+      // Split triangles give every shore facet its own muted, texture-free color.
+      const ringCount = 20;
+      const shore = Array.from({ length: ringCount }, (_, i) => {
+        const angle = i / ringCount * Math.PI * 2;
+        const r = range(.9, 1.08);
+        return new THREE.Vector3(Math.cos(angle) * 8 * r, range(1.25, 1.65), Math.sin(angle) * 4.25 * r);
+      });
+      function facetGeometry(triangles, palette) {
+        const positions = [], colors = [];
+        for (const triangle of triangles) {
+          const color = new THREE.Color(palette[Math.floor(random() * palette.length)]);
+          for (const p of triangle) { positions.push(p.x, p.y, p.z); colors.push(color.r, color.g, color.b); }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
+        return geometry;
+      }
+      const inner = shore.map((p) => new THREE.Vector3(p.x * .61, range(1.75, 1.95), p.z * .6));
+      const middle = shore.map((p) => new THREE.Vector3(p.x * range(1, 1.07), range(.1, .65), p.z * range(1, 1.07)));
+      const bottom = shore.map((p) => new THREE.Vector3(p.x * .79, -.65, p.z * .79));
+      const topTriangles = [], sideTriangles = [];
+      for (let i = 0; i < ringCount; i++) {
+        const j = (i + 1) % ringCount;
+        topTriangles.push([new THREE.Vector3(0, 1.86, 0), inner[j], inner[i]], [inner[i], inner[j], shore[j]], [inner[i], shore[j], shore[i]]);
+        sideTriangles.push([shore[i], shore[j], middle[i]], [shore[j], middle[j], middle[i]], [middle[i], middle[j], bottom[j]], [middle[i], bottom[j], bottom[i]]);
+      }
+      mesh(facetGeometry(topTriangles, ['#354d3e', '#3e5342', '#344a3d', '#415443', '#3a5142']), mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), island);
+      mesh(facetGeometry(sideTriangles, ['#2a4046', '#30474b', '#23393f', '#385055', '#3c5153', '#293f45']), mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), island);
+      const boulders = new THREE.InstancedMesh(stoneGeo, mat('#ffffff'), 44);
+      boulders.castShadow = true; boulders.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < 44; i++) {
+        const a = i / 44 * Math.PI * 2 + range(-.1, .1), r = range(.91, 1.05), s = range(.25, .76);
+        dummy.position.set(Math.cos(a) * 8 * r, range(.3, .9), Math.sin(a) * 4.25 * r);
+        dummy.rotation.set(range(0, 2), range(0, 3), range(0, 2));
+        dummy.scale.set(s * range(1, 1.6), s, s * range(.7, 1.3)); dummy.updateMatrix();
+        boulders.setMatrixAt(i, dummy.matrix);
+        boulders.setColorAt(i, new THREE.Color().setHSL(.49, .1, range(.18, .29)));
+      }
+      island.add(boulders);
+      const seabedShadow = mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: '#020d15', transparent: true, opacity: .36, depthWrite: false }), scene, [0, .015, 0], false);
+      seabedShadow.rotation.x = -Math.PI / 2; seabedShadow.scale.set(9, 5.2, 1);
+
+      // Waves and blurred light reflections are calculated in world space, without image textures.
+      const waterUniforms = {
+        uTime: { value: 0 }, uFog: { value: new THREE.Color('#091e27') },
+        uFire: { value: new THREE.Vector3(1.15, 2.4, 1.25) },
+        uCabin: { value: new THREE.Vector3(-2.3, 3, 2.15) },
+        uLamp: { value: new THREE.Vector3(-1.35, 8.8, -1.7) }
+      };
+      const waterMaterial = new THREE.ShaderMaterial({
+        uniforms: waterUniforms,
+        vertexShader: `
+          uniform float uTime;
+          varying vec3 vWorld;
+          void main() {
+            vec3 p = position;
+            p.z += sin(p.x * .7 + uTime * .7) * .035 + sin(p.y * .65 + p.x * .3 + uTime * .48) * .05;
+            vec4 world = modelMatrix * vec4(p, 1.0);
+            vWorld = world.xyz;
+            gl_Position = projectionMatrix * viewMatrix * world;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uFog;
+          uniform vec3 uFire;
+          uniform vec3 uCabin;
+          uniform vec3 uLamp;
+          varying vec3 vWorld;
+          vec3 reflection(vec3 source, vec3 tint, vec3 n, vec3 v, float strength) {
+            vec3 l = source - vWorld;
+            float d = length(l);
+            vec3 h = normalize(normalize(l) + v);
+            float s = pow(max(dot(n, h), 0.0), 65.0);
+            return tint * s * strength / (1.0 + d * d * .035);
+          }
+          void main() {
+            vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+            if (n.y < 0.0) n = -n;
+            vec3 v = normalize(cameraPosition - vWorld);
+            float bands = sin(vWorld.x * 1.5 + vWorld.z * 2.7 + sin(vWorld.z * .46 + uTime * .35) * 2.0 - uTime * .5);
+            float ripple = pow(max(bands, 0.0), 19.0);
+            vec3 color = vec3(.0038, .0135, .0175) + vec3(.003, .009, .009) * ripple;
+            float moon = pow(max(dot(n, normalize(vec3(-.5, 1.0, .4) + v)), 0.0), 100.0);
+            color += vec3(.035, .075, .08) * moon;
+            color += reflection(uFire, vec3(1.0, .26, .035), n, v, .78 + sin(uTime * 17.0) * .055);
+            color += reflection(uCabin, vec3(1.0, .43, .1), n, v, .36);
+            color += reflection(uLamp, vec3(1.0, .62, .23), n, v, .65);
+            float edge = smoothstep(22.0, 85.0, length(vWorld.xz));
+            color = mix(color, uFog, edge);
+            gl_FragColor = vec4(color, 1.0);
+          }
+        `
+      });
+      const water = mesh(new THREE.PlaneGeometry(240, 240, 130, 130), waterMaterial, scene, [0, -.025, 0], false);
+      water.rotation.x = -Math.PI / 2;
+      const shoreRipples = [];
+      for (let ring = 0; ring < 3; ring++) {
+        const points = [];
+        for (let i = 0; i < 90; i++) {
+          if (i % 5 === 0 || i % 5 === 1) continue;
+          const a = i / 90 * Math.PI * 2, b = (i + .6) / 90 * Math.PI * 2;
+          const r = 1.08 + ring * .1;
+          points.push(new THREE.Vector3(Math.cos(a) * 8.05 * r, .05, Math.sin(a) * 4.4 * r), new THREE.Vector3(Math.cos(b) * 8.05 * r, .05, Math.sin(b) * 4.4 * r));
+        }
+        const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: '#78a6a0', transparent: true, opacity: .13, depthWrite: false }));
+        scene.add(line); shoreRipples.push(line);
+      }
+
+      function makePine(x, z, height, ground = 1.65) {
+        const tree = new THREE.Group(); tree.position.set(x, ground, z);
+        cylinder(tree, .085, .14, height * .65, [0, height * .3, 0], '#594534', 6);
+        const colors = ['#173e35', '#214a3b', '#29503f'];
+        for (let i = 0; i < 3; i++) {
+          const h = height * (.53 - i * .055), radius = height * (.29 - i * .061);
+          const crown = mesh(new THREE.ConeGeometry(radius, h, 6), mat(colors[i]), tree, [0, height * (.35 + i * .22), 0]);
+          crown.rotation.y = i * .32;
+        }
+        scene.add(tree); rayObjects.push(tree);
+        return tree;
+      }
+      makePine(2.25, -2.1, 4.15); makePine(3.9, -1.1, 3.3);
+      makePine(.35, -3.1, 2.65); makePine(4.15, .75, 2.3);
+      makePine(-3.7, -1.8, 2.8); makePine(-4.5, -.6, 1.85);
+      makePine(3.7, -2.75, 2.3, 1.4);
+      makePine(-6, -.65, 2.4, 1.5); makePine(5.85, .1, 2.7, 1.55);
+
+      const grassGeometry = new THREE.ConeGeometry(.055, .27, 3);
+      const grass = new THREE.InstancedMesh(grassGeometry, mat('#6b7650'), 110);
+      for (let i = 0; i < 110; i++) {
+        const a = range(0, Math.PI * 2), r = Math.sqrt(random());
+        dummy.position.set(Math.cos(a) * 6.8 * r, 1.77 + range(-.06, .07), Math.sin(a) * 3.2 * r);
+        dummy.rotation.set(range(-.22, .22), range(0, 6.3), range(-.3, .3));
+        const s = range(.7, 1.6); dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+      }
+      island.add(grass);
+      const pathPoints = [[3.4, 2.25], [2.65, 2.35], [1.9, 2.45], [1.05, 2.4], [.25, 2.12], [-.5, 1.95], [-1.2, 2.1], [-1.25, .55], [-.8, -.2], [-1.15, -.9]];
+      for (const [x, z] of pathPoints) {
+        const step = cylinder(island, range(.2, .32), range(.23, .34), .08, [x, 1.83, z], '#697061', 6);
+        step.rotation.y = range(0, 6.3);
+      }
+
+      function makeLantern(parent, position, scale = 1, withLight = true) {
+        const group = new THREE.Group(); group.position.set(...position); group.scale.setScalar(scale); parent.add(group);
+        cylinder(group, .15, .18, .08, [0, .04, 0], iron, 6);
+        box(group, [.19, .31, .19], [0, .23, 0], warmGlow);
+        for (const x of [-.12, .12]) for (const z of [-.12, .12]) box(group, [.024, .36, .024], [x, .23, z], iron);
+        mesh(new THREE.ConeGeometry(.2, .16, 4), iron, group, [0, .48, 0]);
+        const loop = mesh(new THREE.TorusGeometry(.07, .012, 4, 8), iron, group, [0, .61, 0]);
+        loop.rotation.y = Math.PI / 2;
+        if (withLight) light(group, '#ffad4a', 2.2 * scale, 4.2 * scale, [0, .26, 0]);
+        return group;
+      }
+
+      function makeCabin() {
+        const group = new THREE.Group(); group.position.set(-2.45, 1.85, .9); group.rotation.y = -.08;
+        box(group, [2.94, .16, 2.58], [0, -.03, .08], '#534d3c');
+        box(group, [2.62, 1.8, 2.13], [0, .91, 0], '#8f382f');
+        for (let i = 0; i < 12; i++) {
+          const x = -1.26 + i * .23;
+          box(group, [.205, 1.77, .055], [x, .91, 1.085], i % 3 ? '#a04a3b' : '#913b31');
+          box(group, [.205, 1.77, .055], [x, .91, -1.085], '#8c3c32');
+        }
+        for (let i = 0; i < 10; i++) box(group, [.055, 1.77, .2], [1.335, .91, -.96 + i * .215], i % 2 ? '#9a4235' : '#a94a38');
+        for (const x of [-1.35, 1.35]) for (const z of [-1.12, 1.12]) box(group, [.105, 1.96, .105], [x, .96, z], '#d0b78c');
+        box(group, [2.8, .12, 2.28], [0, 1.78, 0], '#c5b28a');
+        const gableGeo = new THREE.BufferGeometry();
+        gableGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1.38, 1.84, 0, 1.38, 1.84, 0, 0, 2.92, 0], 3)); gableGeo.computeVertexNormals();
+        mesh(gableGeo, mat('#9f4938', { side: THREE.DoubleSide }), group, [0, 0, 1.13]);
+        mesh(gableGeo, mat('#8c3c31', { side: THREE.DoubleSide }), group, [0, 0, -1.13]);
+        const roofAngle = Math.atan2(1.15, 1.58);
+        for (const side of [-1, 1]) {
+          const roof = box(group, [1.99, .15, 2.7], [side * .77, 2.37, 0], '#334344');
+          roof.rotation.z = -side * roofAngle;
+          for (let i = 0; i < 9; i++) {
+            const seam = box(group, [2.02, .045, .035], [side * .77, 2.46, -1.25 + i * .31], '#40504b');
+            seam.rotation.z = -side * roofAngle;
+          }
+          beamBetween(group, [0, 2.99, 1.37], [side * 1.61, 1.83, 1.37], .048, '#d1bc96', 4);
+        }
+        beamBetween(group, [0, 3.02, -1.37], [0, 3.02, 1.37], .055, '#697164', 5);
+        box(group, [.36, .95, .4], [-.7, 2.67, -.45], '#544b40');
+        box(group, [.47, .11, .5], [-.7, 3.18, -.45], '#707064');
+        function frontWindow(x, y, z, width, height) {
+          box(group, [width + .17, height + .16, .1], [x, y, z], '#d3bd93');
+          box(group, [width, height, .12], [x, y, z + .03], warmGlow);
+          box(group, [.045, height, .145], [x, y, z + .05], '#d0b58a');
+          box(group, [width, .045, .145], [x, y, z + .055], '#d0b58a');
+          box(group, [width + .26, .07, .27], [x, y - height / 2 - .08, z + .07], '#b49e79');
+        }
+        frontWindow(-.63, 1.05, 1.14, .67, .71);
+        const sideWindow = new THREE.Group(); group.add(sideWindow); sideWindow.position.set(1.38, 1.08, -.12); sideWindow.rotation.y = Math.PI / 2;
+        box(sideWindow, [.77, .85, .09], [0, 0, 0], '#d3bd93');
+        box(sideWindow, [.61, .68, .11], [0, 0, .02], warmGlow);
+        box(sideWindow, [.04, .7, .13], [0, 0, .04], '#c3aa80');
+        box(sideWindow, [.63, .04, .13], [0, 0, .04], '#c3aa80');
+        box(group, [.78, 1.5, .055], [.61, .75, 1.13], '#ffaf4a', { emissive: '#ed8023', emissiveIntensity: .8 });
+        box(group, [.9, .09, .16], [.61, 1.53, 1.19], '#c4ad83');
+        for (const x of [.17, 1.05]) box(group, [.09, 1.56, .16], [x, .78, 1.19], '#c4ad83');
+        const doorHinge = new THREE.Group(); doorHinge.position.set(.22, 0, 1.255); group.add(doorHinge);
+        box(doorHinge, [.76, 1.47, .085], [.38, .75, 0], '#623b29');
+        for (let i = 0; i < 4; i++) box(doorHinge, [.025, 1.4, .01], [.1 + i * .18, .75, .05], '#81513a');
+        mesh(new THREE.IcosahedronGeometry(.035, 1), mat('#ddbd6c', { metalness: .65, roughness: .3 }), doorHinge, [.64, .74, .08]);
+        box(group, [1.4, .14, .52], [.45, -.07, 1.47], '#87714e');
+        box(group, [1.15, .18, .3], [.45, -.21, 1.84], '#776445');
+        makeLantern(group, [1.17, 1.36, 1.36], .57, false);
+        light(group, '#ffad53', 5.5, 6, [-.7, 1, 1.48]);
+        light(group, '#ffb857', 3, 5, [1.6, 1.1, -.05]);
+        cylinder(group, .13, .13, .045, [0, 2.32, 1.155], '#394c47', 12).rotation.x = Math.PI / 2;
+        return { group, doorHinge };
+      }
+      const cabin = makeCabin(); scene.add(cabin.group);
+      let doorTarget = 0;
+
+      function makeLighthouse() {
+        const group = new THREE.Group(); group.position.set(-1.35, 1.84, -1.65);
+        cylinder(group, 1.02, 1.1, .18, [0, .04, 0], '#777b6a', 12);
+        cylinder(group, .87, .95, .2, [0, .2, 0], '#b5b7a0', 12);
+        const towerHeight = 5.65, bands = 7;
+        for (let i = 0; i < bands; i++) {
+          const bottomRadius = .77 - i / bands * .22;
+          const topRadius = .77 - (i + 1) / bands * .22;
+          cylinder(group, topRadius, bottomRadius, towerHeight / bands + .008, [0, .31 + (i + .5) * towerHeight / bands, 0], i % 2 ? red : cream, 14);
+        }
+        box(group, [.42, .92, .13], [0, .77, .765], '#334442');
+        box(group, [.28, .75, .15], [0, .7, .79], '#785438');
+        box(group, [.18, .18, .17], [0, .91, .8], warmGlow);
+        for (const [y, z] of [[2.05, .713], [3.72, .645], [5.15, .59]]) {
+          box(group, [.23, .4, .08], [0, y, z], '#394a46');
+          box(group, [.12, .27, .09], [0, y, z + .02], warmGlow);
+        }
+        for (let i = 0; i < 22; i++) {
+          const angle = i * .55;
+          const step = box(group, [.42, .04, .15], [Math.cos(angle) * .28, .55 + i * .23, Math.sin(angle) * .28], '#796952');
+          step.rotation.y = -angle;
+        }
+        cylinder(group, 1.04, .84, .17, [0, 6, 0], '#c6c6aa', 14);
+        cylinder(group, 1.07, 1.07, .08, [0, 6.11, 0], iron, 14);
+        for (let i = 0; i < 14; i++) {
+          const angle = i / 14 * Math.PI * 2;
+          cylinder(group, .023, .023, .53, [Math.cos(angle), 6.4, Math.sin(angle)], iron, 5);
+        }
+        const rail = mesh(new THREE.TorusGeometry(1, .027, 4, 14), iron, group, [0, 6.67, 0]); rail.rotation.x = Math.PI / 2;
+        const lowRail = mesh(new THREE.TorusGeometry(1, .018, 4, 14), iron, group, [0, 6.4, 0]); lowRail.rotation.x = Math.PI / 2;
+        cylinder(group, .6, .62, 1.04, [0, 6.71, 0], '#ffd293', 10, { transparent: true, opacity: .11, metalness: .2, roughness: .2, depthWrite: false });
+        for (let i = 0; i < 6; i++) {
+          const angle = i / 6 * Math.PI * 2;
+          cylinder(group, .035, .035, 1.1, [Math.cos(angle) * .61, 6.73, Math.sin(angle) * .61], iron, 5);
+        }
+        mesh(new THREE.IcosahedronGeometry(.25, 1), brightGlow, group, [0, 6.76, 0]);
+        cylinder(group, .23, .24, .12, [0, 6.37, 0], '#997344', 10);
+        light(group, '#ffd38c', 15, 17, [0, 6.78, 0]);
+        mesh(new THREE.ConeGeometry(.91, .62, 14), red, group, [0, 7.55, 0]);
+        cylinder(group, .91, .91, .085, [0, 7.24, 0], '#73382f', 14);
+        cylinder(group, .045, .085, .46, [0, 8.02, 0], iron, 6);
+        mesh(new THREE.SphereGeometry(.075, 6, 4), mat('#b9b89d'), group, [0, 8.27, 0]);
+        makeLantern(group, [.75, .34, .56], .62, false);
+        // The light cone stays outside the selectable tower, so only the building gets an outline.
+        const rotor = new THREE.Group(); rotor.position.copy(group.position).add(new THREE.Vector3(0, 6.76, 0)); scene.add(rotor);
+        const coneGeometry = new THREE.CylinderGeometry(.06, 3.2, 18, 32, 1, true);
+        coneGeometry.translate(0, -9, 0); coneGeometry.rotateZ(Math.PI / 2);
+        const beamMaterial = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+          uniforms: { opacity: { value: .115 } },
+          vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `uniform float opacity; varying vec2 vUv; void main() { float fade = smoothstep(0.0, .4, vUv.y) * (.3 + .7 * vUv.y); gl_FragColor = vec4(.97, .82, .48, fade * opacity); }`
+        });
+        const cone = mesh(coneGeometry, beamMaterial, rotor, [.16, 0, 0], false); cone.renderOrder = 3;
+        cone.raycast = () => {};
+        const spotlight = new THREE.SpotLight('#ffe4a8', 45, 33, .17, .85, 1.5);
+        spotlight.position.set(.2, 0, 0); spotlight.target.position.set(22, -.3, 0);
+        rotor.add(spotlight, spotlight.target);
+        rotor.rotation.y = -2.8;
+        return { group, rotor };
+      }
+      const lighthouse = makeLighthouse(); scene.add(lighthouse.group);
+
+      function makePier() {
+        const group = new THREE.Group(); group.position.set(3.35, 0, 5.13);
+        for (let i = 0; i < 14; i++) box(group, [1.65, .13, .235], [0, 1.16, -1.13 + i * .255], i % 3 ? '#8f7651' : '#756348');
+        for (const x of [-.62, .62]) box(group, [.14, .23, 3.65], [x, .99, .51], '#514837');
+        for (const z of [-.95, .55, 2.0]) for (const x of [-.69, .69]) {
+          cylinder(group, .095, .115, 2.08, [x, .35, z], '#60523c', 7);
+          cylinder(group, .13, .13, .08, [x, 1.43, z], '#a18b61', 7);
+        }
+        for (let i = 0; i < 4; i++) box(group, [1.6, .17, .28], [0, 1.28 + i * .15, -1.37 - i * .25], '#958361');
+        for (const z of [-.95, .55]) {
+          cylinder(group, .05, .06, .7, [-.77, 1.55, z], '#64543b', 6);
+        }
+        beamBetween(group, [-.77, 1.83, -.95], [-.77, 1.83, .55], .04, '#9a8860', 5);
+        makeLantern(group, [.6, 1.24, 1.81], .9);
+        const cleat = box(group, [.3, .09, .07], [.64, 1.28, .6], iron); cleat.rotation.y = .3;
+        return { group };
+      }
+      const pier = makePier(); scene.add(pier.group);
+
+      function makeBoat() {
+        const group = new THREE.Group(); group.position.set(5.22, .02, 5.14); group.rotation.y = -.35;
+        const outline = [[0, -1.5], [.44, -1.02], [.6, -.2], [.54, 1.12], [-.54, 1.12], [-.6, -.2], [-.44, -1.02]];
+        const triangles = [];
+        for (let i = 0; i < outline.length; i++) {
+          const j = (i + 1) % outline.length;
+          const a = outline[i], b = outline[j];
+          const at = new THREE.Vector3(a[0], .43, a[1]), bt = new THREE.Vector3(b[0], .43, b[1]);
+          const ab = new THREE.Vector3(a[0] * .65, -.08, a[1] * .83), bb = new THREE.Vector3(b[0] * .65, -.08, b[1] * .83);
+          triangles.push([at, bt, ab], [bt, bb, ab]);
+          beamBetween(group, [a[0], .44, a[1]], [b[0], .44, b[1]], .045, '#d2bd8f', 5);
+        }
+        mesh(facetGeometry(triangles, ['#9c4e39', '#7e3d2e', '#ac5a3d']), mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), group);
+        box(group, [.7, .07, 1.98], [0, .01, -.05], '#63543c');
+        for (const z of [-.68, .25, .88]) box(group, [.98, .09, .22], [0, .33, z], '#a18c61');
+        const oar = new THREE.Group(); oar.position.set(.45, .42, .1); oar.rotation.y = .8; oar.rotation.z = .1; group.add(oar);
+        beamBetween(oar, [0, 0, -1.2], [0, 0, 1.2], .025, '#b29968', 5);
+        box(oar, [.17, .035, .51], [0, 0, 1.18], '#b29968');
+        cylinder(group, .15, .12, .25, [.15, .17, -.4], '#778178', 8, { metalness: .55, roughness: .45 });
+        const netPositions = [];
+        for (let i = 0; i < 7; i++) {
+          const x = -.4 + i * .12;
+          for (let j = 0; j < 7; j++) {
+            const z = .52 + j * .1, y = .44 + Math.sin(i * .8) * .025;
+            if (i < 6) netPositions.push(x, y, z, x + .12, y, z);
+            if (j < 6) netPositions.push(x, y, z, x, y, z + .1);
+          }
+        }
+        const netGeo = new THREE.BufferGeometry(); netGeo.setAttribute('position', new THREE.Float32BufferAttribute(netPositions, 3));
+        group.add(new THREE.LineSegments(netGeo, new THREE.LineBasicMaterial({ color: '#9c9d7c', transparent: true, opacity: .7 })));
+        beamBetween(group, [-.35, .3, -.1], [-.65, 1.65, -1.5], .012, '#58675e', 4);
+        const fishingLine = new THREE.CatmullRomCurve3([new THREE.Vector3(-.65, 1.65, -1.5), new THREE.Vector3(-.8, .8, -1.8), new THREE.Vector3(-.85, -.1, -1.9)]);
+        group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(fishingLine.getPoints(12)), new THREE.LineBasicMaterial({ color: '#a6b1a2', transparent: true, opacity: .4 })));
+        return { group };
+      }
+      const boat = makeBoat(); scene.add(boat.group);
+      const tetherCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(3.99, 1.28, 5.73), new THREE.Vector3(4.24, .49, 5.53), new THREE.Vector3(4.58, .46, 5.33)]);
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(tetherCurve.getPoints(15)), new THREE.LineBasicMaterial({ color: '#9d8b68' })));
+
+      const flames = [];
+      function makeCampfire() {
+        const group = new THREE.Group(); group.position.set(1.15, 1.85, 1.25);
+        cylinder(group, .64, .66, .035, [0, .015, 0], '#333a31', 12);
+        for (let i = 0; i < 10; i++) {
+          const angle = i / 10 * Math.PI * 2;
+          const stone = mesh(stoneGeo, mat(i % 2 ? '#6b7162' : '#7a7a64'), group, [Math.cos(angle) * .57, .12, Math.sin(angle) * .57]);
+          stone.scale.set(.2, .15, .17); stone.rotation.set(random(), random(), random());
+        }
+        for (let i = 0; i < 4; i++) {
+          const angle = i / 4 * Math.PI * 2 + .4;
+          const a = [Math.cos(angle) * .48, .17, Math.sin(angle) * .48], b = [-Math.cos(angle) * .48, .21, -Math.sin(angle) * .48];
+          beamBetween(group, a, b, .1, '#59412b', 7);
+          const end = mesh(new THREE.CircleGeometry(.077, 7), mat('#b48751'), group, a);
+          end.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(a[0], 0, a[2]).normalize());
+        }
+        for (let i = 0; i < 6; i++) {
+          const flame = mesh(new THREE.ConeGeometry(.16 + (i === 0 ? .1 : 0), .63 + (i === 0 ? .35 : 0), 5), i % 2 ? warmGlow : brightGlow, group, [range(-.23, .23), .51, range(-.22, .22)], false);
+          flame.userData.phase = random() * 6.3; flame.userData.baseY = .46 + random() * .1; flames.push(flame);
+        }
+        const fireLight = light(group, '#ff8c35', 15, 8, [0, .65, 0]);
+        const sparkCount = 27, sparkPositions = new Float32Array(sparkCount * 3), sparkPhases = new Float32Array(sparkCount);
+        for (let i = 0; i < sparkCount; i++) sparkPhases[i] = random();
+        const sparkGeometry = new THREE.BufferGeometry(); sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+        const sparks = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({ color: '#ffbc59', size: .038, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+        sparks.frustumCulled = false; group.add(sparks);
+        const logSeat = cylinder(group, .19, .22, 1.1, [1.05, .22, .2], '#594d36', 7); logSeat.rotation.z = Math.PI / 2; logSeat.rotation.y = -.5;
+        return { group, fireLight, sparkGeometry, sparkPositions, sparkPhases };
+      }
+      const campfire = makeCampfire(); scene.add(campfire.group);
+
+      function makeBarrel(parent, x, y, z, scale = 1) {
+        const group = new THREE.Group(); group.position.set(x, y, z); group.scale.setScalar(scale); parent.add(group);
+        const geo = new THREE.CylinderGeometry(.27, .27, .72, 10, 2);
+        const positions = geo.getAttribute('position');
+        for (let i = 0; i < positions.count; i++) {
+          const belly = 1 + .14 * (1 - Math.abs(positions.getY(i)) / .36);
+          positions.setX(i, positions.getX(i) * belly); positions.setZ(i, positions.getZ(i) * belly);
+        }
+        geo.computeVertexNormals(); mesh(geo, mat('#927345'), group, [0, .36, 0]);
+        for (const height of [.13, .57]) {
+          const hoop = mesh(new THREE.TorusGeometry(.283, .028, 4, 10), iron, group, [0, height, 0]); hoop.rotation.x = Math.PI / 2;
+        }
+        cylinder(group, .245, .245, .02, [0, .73, 0], '#aa8d59', 10);
+        box(group, [.025, .016, .43], [0, .746, 0], '#655739');
+        for (let i = 0; i < 10; i++) {
+          const a = i / 10 * Math.PI * 2;
+          beamBetween(group, [Math.cos(a) * .275, .1, Math.sin(a) * .275], [Math.cos(a) * .275, .65, Math.sin(a) * .275], .007, '#5a4e36', 3);
+        }
+        return group;
+      }
+      function makeCrate(parent, position, size = .65) {
+        const group = new THREE.Group(); group.position.set(...position); parent.add(group);
+        box(group, [size, size, size], [0, size / 2, 0], '#8b7249');
+        for (const x of [-size * .4, size * .4]) for (const z of [-size * .51, size * .51]) box(group, [.055, size, .045], [x, size / 2, z], '#b39761');
+        for (const y of [.09, size - .09]) {
+          box(group, [size + .03, .055, .035], [0, y, size * .52], '#b39761');
+          box(group, [.035, .055, size + .03], [size * .52, y, 0], '#b39761');
+        }
+        beamBetween(group, [-size * .4, .08, size * .54], [size * .4, size - .08, size * .54], .034, '#b39761', 4);
+        return group;
+      }
+      const supplies = new THREE.Group(); supplies.position.set(-.3, 1.87, 2.62); scene.add(supplies);
+      makeBarrel(supplies, -.1, 0, 0, .97); makeBarrel(supplies, -.65, 0, -.3, .84);
+      const crate = makeCrate(supplies, [.46, 0, -.17], .62); crate.rotation.y = -.15;
+      makeCrate(supplies, [.48, .62, -.19], .43).rotation.y = .12;
+      makeLantern(supplies, [.5, 1.06, -.2], .65, false);
+      const pierBarrel = makeBarrel(pier.group, -.45, 1.25, -1, .75);
+
+      const strings = [];
+      function stringLights(a, b, sag, count) {
+        const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+        const wirePositions = new Float32Array(42 * 3);
+        const wireGeometry = new THREE.BufferGeometry(); wireGeometry.setAttribute('position', new THREE.BufferAttribute(wirePositions, 3));
+        const wire = new THREE.Line(wireGeometry, new THREE.LineBasicMaterial({ color: '#313b30' })); scene.add(wire);
+        const bulbs = [];
+        for (let i = 1; i <= count; i++) {
+          const bulb = mesh(new THREE.SphereGeometry(.063, 6, 4), i % 3 ? warmGlow : brightGlow, scene, [0, 0, 0], false);
+          const socket = cylinder(bulb, .023, .023, .08, [0, .08, 0], '#464333', 4);
+          socket.castShadow = false; bulbs.push(bulb);
+        }
+        strings.push({ start, end, sag, wireGeometry, wirePositions, bulbs });
+      }
+      cylinder(scene, .055, .08, 3.2, [3, 3.38, 1.3], '#6b6046', 6);
+      stringLights([-2.4, 4.73, 1.1], [3, 5, 1.3], .75, 12);
+      stringLights([3, 5, 1.3], [4.03, 4.42, -1.12], .45, 6);
+      light(scene, '#ffbb58', 2.2, 5, [.25, 4, 1.3]);
+      light(scene, '#ffb257', 1.8, 5, [3.5, 3.6, .1]);
+
+      const fireflyCount = 45, fireflyPositions = new Float32Array(fireflyCount * 3), fireflySeeds = new Float32Array(fireflyCount);
+      const fireflyBases = [];
+      for (let i = 0; i < fireflyCount; i++) {
+        fireflyBases.push(new THREE.Vector3(range(-5, 5), range(1.7, 5.2), range(-3.5, 3.5)));
+        fireflySeeds[i] = random() * 100;
+      }
+      const fireflyGeometry = new THREE.BufferGeometry();
+      fireflyGeometry.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3));
+      fireflyGeometry.setAttribute('aSeed', new THREE.BufferAttribute(fireflySeeds, 1));
+      const fireflyMaterial = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uPixelRatio: { value: pixelRatio } },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: `uniform float uTime; uniform float uPixelRatio; attribute float aSeed; varying float vAlpha; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(58.0 / -mv.z, 1.0, 4.0) * uPixelRatio; vAlpha = pow(max(sin(uTime * .65 + aSeed), 0.0), 3.0) * .8; }`,
+        fragmentShader: `varying float vAlpha; void main() { float d = length(gl_PointCoord - .5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(.8, .93, .42, (1.0 - d) * vAlpha); }`
+      });
+      const fireflies = new THREE.Points(fireflyGeometry, fireflyMaterial); fireflies.frustumCulled = false; scene.add(fireflies);
+
+      // A single list connects scene objects, labels, camera destinations and editable windows.
+      const objectConfig = [
+        { id: 'cabin', root: cabin.group, height: 3.3, distance: 7, bubble: '#48604b', windowId: 'window-cabin', contentId: 'cabin-content' },
+        { id: 'lighthouse', root: lighthouse.group, height: 8.3, distance: 12, bubble: '#3b615d', windowId: 'window-lighthouse', contentId: 'lighthouse-content' },
+        { id: 'boat', root: boat.group, height: 1.5, distance: 5.7, bubble: '#4c6460', windowId: 'window-boat', contentId: 'boat-content' },
+        { id: 'campfire', root: campfire.group, height: 1.65, distance: 5.1, bubble: '#805537', windowId: 'window-campfire', contentId: 'campfire-content' },
+        { id: 'crates', root: supplies, height: 1.5, distance: 4.8, bubble: '#6b6244', windowId: 'window-crates', contentId: 'crates-content' },
+        { id: 'pier', root: pier.group, height: 2, distance: 8, bubble: '#4d655b', windowId: null, contentId: null }
+      ];
+      const objectMap = new Map(objectConfig.map((entry) => [entry.id, entry]));
+      objectConfig.forEach((entry) => {
+        if (entry.windowId && (!document.getElementById(entry.windowId) || !document.getElementById(entry.contentId))) throw new Error(`Missing window for ${entry.id}`);
+        entry.root.userData.poiId = entry.id; rayObjects.push(entry.root);
+      });
+      pierBarrel.userData.poiId = 'crates';
+
+      // Batch static surfaces by material while preserving every interactive and animated root.
+      cabin.doorHinge.userData.dynamic = true;
+      flames.forEach((flame) => { flame.userData.dynamic = true; });
+      function batchStatic(root) {
+        root.updateWorldMatrix(true, true);
+        const inverse = root.matrixWorld.clone().invert(), batches = new Map();
+        root.traverse((item) => {
+          if (!item.isMesh || item.isInstancedMesh || Array.isArray(item.material) || item.material.transparent) return;
+          let ancestor = item;
+          while (ancestor && ancestor !== root) {
+            if (ancestor.userData.dynamic || ancestor.userData.poiId) return;
+            ancestor = ancestor.parent;
+          }
+          const key = `${item.material.uuid}:${item.castShadow}:${item.receiveShadow}`;
+          if (!batches.has(key)) batches.set(key, []);
+          batches.get(key).push(item);
+        });
+        for (const items of batches.values()) {
+          if (items.length < 2) continue;
+          const geometries = items.map((item) => {
+            const geometry = item.geometry.index ? item.geometry.toNonIndexed() : item.geometry.clone();
+            for (const name of Object.keys(geometry.attributes)) {
+              if (!['position', 'normal'].includes(name) && !(name === 'color' && item.material.vertexColors)) geometry.deleteAttribute(name);
+            }
+            return geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, item.matrixWorld));
+          });
+          const merged = mergeGeometries(geometries, false);
+          geometries.forEach((geometry) => geometry.dispose());
+          if (!merged) continue;
+          const batch = new THREE.Mesh(merged, items[0].material);
+          batch.castShadow = items[0].castShadow; batch.receiveShadow = items[0].receiveShadow;
+          items.forEach((item) => item.removeFromParent()); root.add(batch);
+        }
+      }
+      [...rayObjects, pierBarrel].forEach(batchStatic);
+
+      const composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const outline = new OutlinePass(new THREE.Vector2(innerWidth, innerHeight), scene, camera);
+      outline.visibleEdgeColor.set('#ffdc9c'); outline.hiddenEdgeColor.set('#162c2c');
+      outline.edgeStrength = 2.1; outline.edgeGlow = .5; outline.edgeThickness = 1; outline.pulsePeriod = 2.5; outline.enabled = false;
+      composer.addPass(outline);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .34, .55, 1.05);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+
+      class IslandAudio {
+        constructor() {
+          this.context = null; this.master = null; this.started = false; this.muted = true; this.volume = .42; this.panner = null;
+          this.direction = new THREE.Vector3(); this.lastHover = 0; this.available = true;
+          try { const value = localStorage.getItem('quiet-island-volume'); if (value !== null) this.volume = Math.max(0, Math.min(1, Number(value) || 0)); } catch (_) {}
+          $('#volume').value = this.volume * 100;
+        }
+        async start() {
+          if (!this.available) return;
+          try {
+            if (!this.context) this.build();
+            await this.context.resume();
+            this.started = true; this.muted = false; this.applyVolume(); this.updateButton();
+          } catch (error) {
+            console.warn('Procedural audio unavailable:', error);
+            this.available = false; $('#sound-toggle').setAttribute('aria-label', text().audioUnavailable); $('#sound-toggle').title = text().audioUnavailable;
+          }
+        }
+        build() {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) throw new Error('Web Audio is not supported');
+          const ctx = this.context = new AudioContext();
+          this.master = ctx.createGain(); this.master.gain.value = 0;
+          const compressor = ctx.createDynamicsCompressor(); compressor.threshold.value = -20; compressor.ratio.value = 3;
+          this.master.connect(compressor); compressor.connect(ctx.destination);
+          const duration = 5, length = ctx.sampleRate * duration;
+          this.noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+          const data = this.noiseBuffer.getChannelData(0);
+          let previous = 0;
+          for (let i = 0; i < length; i++) { previous = (previous + (Math.random() * 2 - 1) * .035) / 1.018; data[i] = previous * 5; }
+          this.fireBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+          const fireData = this.fireBuffer.getChannelData(0);
+          for (let i = 0; i < fireData.length; i++) fireData[i] = Math.random() * 2 - 1;
+          const noiseLoop = (frequency, type, gainValue, destination = this.master, buffer = this.noiseBuffer) => {
+            const source = ctx.createBufferSource(); source.buffer = buffer; source.loop = true;
+            const filter = ctx.createBiquadFilter(); filter.type = type; filter.frequency.value = frequency; filter.Q.value = .55;
+            const gain = ctx.createGain(); gain.gain.value = gainValue;
+            source.connect(filter); filter.connect(gain); gain.connect(destination); source.start(0, Math.random() * (buffer.duration - .1));
+            return gain;
+          };
+          const waveGain = noiseLoop(700, 'lowpass', .19);
+          const waveLfo = ctx.createOscillator(), waveDepth = ctx.createGain();
+          waveLfo.frequency.value = .105; waveDepth.gain.value = .09;
+          waveLfo.connect(waveDepth); waveDepth.connect(waveGain.gain); waveLfo.start();
+          const windGain = noiseLoop(350, 'bandpass', .065);
+          const windLfo = ctx.createOscillator(), windDepth = ctx.createGain();
+          windLfo.frequency.value = .043; windDepth.gain.value = .027;
+          windLfo.connect(windDepth); windDepth.connect(windGain.gain); windLfo.start();
+          this.panner = ctx.createPanner();
+          this.panner.panningModel = 'HRTF'; this.panner.distanceModel = 'inverse'; this.panner.refDistance = 3.5; this.panner.maxDistance = 70; this.panner.rolloffFactor = .8;
+          if (this.panner.positionX) { this.panner.positionX.value = 1.15; this.panner.positionY.value = 2.3; this.panner.positionZ.value = 1.25; }
+          else this.panner.setPosition(1.15, 2.3, 1.25);
+          this.panner.connect(this.master);
+          noiseLoop(1650, 'highpass', .055, this.panner, this.fireBuffer);
+          setInterval(() => { if (this.playing() && Math.random() > .4) this.cricket(); }, 2100);
+          setInterval(() => { if (this.playing() && Math.random() > .35) this.crackle(); }, 350);
+          setInterval(() => { if (this.playing()) this.bell(); }, 42000);
+        }
+        playing() { return this.started && !this.muted && !document.hidden; }
+        applyVolume() {
+          if (this.master) this.master.gain.setTargetAtTime(this.playing() ? this.volume : 0, this.context.currentTime, .13);
+        }
+        updateButton() {
+          const playing = this.started && !this.muted && this.volume > 0;
+          $('#sound-toggle').dataset.playing = String(playing); $('#sound-toggle').setAttribute('aria-pressed', String(playing));
+          $('#sound-toggle').setAttribute('aria-label', playing ? text().mute : text().unmute);
+          $('#sound-toggle').title = playing ? text().mute : text().unmute;
+        }
+        toggle() {
+          if (!this.started) {
+            if (this.volume === 0) { this.volume = .42; $('#volume').value = 42; }
+            this.start(); return;
+          }
+          this.muted = !this.muted;
+          if (!this.muted && this.volume === 0) { this.volume = .42; $('#volume').value = 42; }
+          this.context.resume().catch(() => {}); this.applyVolume(); this.updateButton();
+        }
+        setVolume(value) {
+          this.volume = value; this.muted = value === 0;
+          if (!this.started && value > 0) this.start();
+          this.applyVolume(); this.updateButton();
+          try { localStorage.setItem('quiet-island-volume', String(value)); } catch (_) {}
+        }
+        tone(frequency, duration, volume, type = 'sine', destination = this.master, delay = 0, endFrequency = frequency) {
+          if (!this.playing()) return;
+          const ctx = this.context, now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.type = type;
+          osc.frequency.setValueAtTime(frequency, now); osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), now + duration);
+          gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(volume, now + .01); gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+          osc.connect(gain); gain.connect(destination); osc.start(now); osc.stop(now + duration + .02);
+          osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+        }
+        pop() {
+          if (!this.playing() || performance.now() - this.lastHover < 180) return;
+          this.lastHover = performance.now(); this.tone(650, .075, .035, 'sine', this.master, 0, 360);
+        }
+        creak() { this.tone(125, .44, .033, 'triangle', this.master, 0, 68); this.tone(182, .22, .012, 'sawtooth', this.master, .07, 94); }
+        click() { this.tone(820, .045, .026, 'sine', this.master, 0, 510); }
+        cricket() {
+          const frequency = 3900 + Math.random() * 950;
+          for (let i = 0; i < 3; i++) this.tone(frequency, .055, .009, 'sine', this.master, i * .12);
+        }
+        crackle() {
+          if (!this.playing()) return;
+          const ctx = this.context, source = ctx.createBufferSource(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+          source.buffer = this.fireBuffer; filter.type = 'highpass'; filter.frequency.value = 900 + Math.random() * 2200;
+          const now = ctx.currentTime; gain.gain.setValueAtTime(.1 + Math.random() * .18, now); gain.gain.exponentialRampToValueAtTime(.0001, now + .04);
+          source.connect(filter); filter.connect(gain); gain.connect(this.panner); source.start(now, Math.random() * 1.9, .06);
+          source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+        }
+        bell() { this.tone(523.25, 3.6, .025); this.tone(1046.5, 2.3, .009, 'sine', this.master, .015); this.tone(1569, 1.4, .003); }
+        update() {
+          if (!this.context || !this.started) return;
+          const listener = this.context.listener;
+          camera.getWorldDirection(this.direction);
+          if (listener.positionX) {
+            listener.positionX.value = camera.position.x; listener.positionY.value = camera.position.y; listener.positionZ.value = camera.position.z;
+            listener.forwardX.value = this.direction.x; listener.forwardY.value = this.direction.y; listener.forwardZ.value = this.direction.z;
+            listener.upX.value = 0; listener.upY.value = 1; listener.upZ.value = 0;
+          } else { listener.setPosition(camera.position.x, camera.position.y, camera.position.z); listener.setOrientation(this.direction.x, this.direction.y, this.direction.z, 0, 1, 0); }
+        }
+      }
+      const audio = new IslandAudio();
+
+      let activeModal = null, pendingModal = null, pendingSource = null, returnView = null, flight = null, helpOpen = false, lastFocus = null;
+      let hovered = null, hoverRoot = null, pickedRoot = null, keyboardSelected = null, singleClickTimer = null;
+      const pointer = new THREE.Vector2(10, 10), raycaster = new THREE.Raycaster(), labelPoint = new THREE.Vector3();
+      raycaster.params.Line.threshold = .05;
+      raycaster.params.Points.threshold = .12;
+      const tooltip = $('#tooltip');
+      const labelScene = new THREE.Scene(), labelRenderer = new CSS2DRenderer();
+      labelRenderer.setSize(innerWidth, innerHeight); labelRenderer.domElement.className = 'label-layer';
+      $('#app').appendChild(labelRenderer.domElement);
+      const tooltipObject = new CSS2DObject(tooltip); tooltipObject.center.set(.5, 1); tooltipObject.visible = false; labelScene.add(tooltipObject);
+      let pointerInside = false, pointerDown = null, moved = false;
+
+      function setLanguage(next) {
+        language = next;
+        document.documentElement.lang = next; document.title = `${text().brand} · ${text().brandCaption}`;
+        $$('[data-i18n]').forEach((el) => { if (text()[el.dataset.i18n] !== undefined) el.textContent = text()[el.dataset.i18n]; });
+        $$('[data-i18n-aria]').forEach((el) => { if (text()[el.dataset.i18nAria]) el.setAttribute('aria-label', text()[el.dataset.i18nAria]); });
+        $$('[data-object-title]').forEach((el) => { el.textContent = text().objects[el.dataset.objectTitle].title; });
+        $$('[data-shortcut-title]').forEach((el) => { el.textContent = text().objects[el.dataset.shortcutTitle].title; });
+        $('#language-code').textContent = next === 'kk' ? 'KZ' : 'RU';
+        $$('[data-lang]').forEach((el) => el.setAttribute('aria-checked', String(el.dataset.lang === next)));
+        renderer.domElement.setAttribute('aria-label', text().sceneLabel);
+        $('#zoom-in').title = text().zoomIn; $('#zoom-out').title = text().zoomOut; $('#help-button').title = text().help;
+        $('#reset-view').title = `${text().reset} · R`;
+        audio.updateButton();
+        if (hovered) updateTooltipText(hovered);
+        try { localStorage.setItem('quiet-island-language', next); } catch (_) {}
+      }
+      objectConfig.forEach((entry, index) => {
+        const button = document.createElement('button'); button.className = 'object-shortcut'; button.type = 'button';
+        const title = document.createElement('span'); title.dataset.shortcutTitle = entry.id; title.textContent = text().objects[entry.id].title;
+        const key = document.createElement('span'); key.textContent = `0${index + 1}`;
+        button.append(title, key); button.addEventListener('click', () => { closeHelp(false); renderer.domElement.focus({ preventScroll: true }); openObject(entry.id); });
+        $('#object-shortcuts').append(button);
+      });
+      setLanguage(language);
+
+      function enterIsland(withSound = true) {
+        if (!exploring) { exploring = true; document.body.classList.add('is-exploring'); }
+        if (withSound && !audio.started) audio.start();
+      }
+      function updateTooltipText(id) {
+        const entry = objectMap.get(id), copy = text().objects[id];
+        $('#tooltip-title').textContent = copy.title; $('#tooltip-description').textContent = copy.description;
+        tooltip.style.setProperty('--bubble', entry.bubble);
+      }
+      function setHover(id, source = null) {
+        const root = source || objectMap.get(id)?.root || null;
+        if (id === hovered && root === hoverRoot) return;
+        hovered = id; hoverRoot = root;
+        if (!id || activeModal || flight || helpOpen) {
+          tooltip.hidden = true; tooltipObject.visible = false; outline.enabled = false; outline.selectedObjects = []; renderer.domElement.style.cursor = 'grab'; return;
+        }
+        updateTooltipText(id); tooltip.hidden = false; tooltipObject.visible = true;
+        const bubble = tooltip.firstElementChild; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = '';
+        outline.selectedObjects = [root]; outline.enabled = true;
+        renderer.domElement.style.cursor = 'pointer'; audio.pop();
+      }
+      function pickObject() {
+        pickedRoot = null;
+        if (!pointerInside || activeModal || pendingModal || helpOpen || flight || pointerDown) return null;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(rayObjects, true);
+        if (!hits.length) return null;
+        let current = hits[0].object;
+        while (current) { if (current.userData.poiId) { pickedRoot = current; return current.userData.poiId; } current = current.parent; }
+        return null;
+      }
+      function animateCamera(position, target, duration = 1050, complete = null) {
+        setHover(null); controls.enabled = false;
+        flight = { fromPosition: camera.position.clone(), fromTarget: controls.target.clone(), position: position.clone(), target: target.clone(), started: performance.now(), duration: reducedMotion ? 1 : duration, complete };
+      }
+      function destination(entry, source = null) {
+        const root = source || entry.root;
+        const target = root.getWorldPosition(new THREE.Vector3());
+        target.y += root !== entry.root ? .4 : entry.id === 'lighthouse' ? 3.7 : entry.id === 'pier' ? .9 : entry.height * .35;
+        const direction = camera.position.clone().sub(controls.target).normalize(); direction.y = Math.max(.32, direction.y); direction.normalize();
+        const fit = Math.max(1, .72 / camera.aspect);
+        const position = target.clone().addScaledVector(direction, entry.distance * fit);
+        position.y = Math.max(2.1, position.y);
+        return { position, target };
+      }
+      function focusObject(id, source = null) {
+        if (activeModal || helpOpen || pendingModal) return;
+        const entry = objectMap.get(id); if (!entry) return;
+        enterIsland(); const view = destination(entry, source); keyboardSelected = id;
+        animateCamera(view.position, view.target, 1100); announce(text().objects[id].title);
+      }
+      function openObject(id, source = null) {
+        if (activeModal || pendingModal || helpOpen) return;
+        const entry = objectMap.get(id); if (!entry) return;
+        if (!entry.windowId) { focusObject(id, source); return; }
+        enterIsland();
+        returnView = { position: camera.position.clone(), target: controls.target.clone() };
+        lastFocus = document.activeElement;
+        pendingModal = id; pendingSource = source; keyboardSelected = id; doorTarget = id === 'cabin' ? -1.65 : 0; audio.creak();
+        const view = destination(entry, source);
+        animateCamera(view.position, view.target, 1000, () => {
+          if (pendingModal !== id) return;
+          pendingModal = null; pendingSource = null; activeModal = id;
+          $$('[data-window]').forEach((el) => { el.hidden = el.dataset.window !== id; });
+          clearTimeout(modalCloseTimer);
+          const layer = $('#modal-layer'); layer.hidden = false;
+          requestAnimationFrame(() => layer.classList.add('open'));
+          $('#ui').inert = true; renderer.domElement.inert = true; controls.enabled = false;
+          $(`#${entry.windowId} [data-close]`).focus({ preventScroll: true });
+          announce(text().objects[id].title);
+        });
+      }
+      let modalCloseTimer = null;
+      function closeWindow(restore = true) {
+        if (!activeModal && !pendingModal) return;
+        activeModal = null; pendingModal = null; pendingSource = null; doorTarget = 0;
+        const layer = $('#modal-layer'); layer.classList.remove('open');
+        clearTimeout(modalCloseTimer); modalCloseTimer = setTimeout(() => { layer.hidden = true; }, reducedMotion ? 0 : 220);
+        $('#ui').inert = false; renderer.domElement.inert = false; audio.click();
+        if (restore && returnView) animateCamera(returnView.position, returnView.target, 1050);
+        else { flight = null; controls.enabled = !helpOpen; }
+        returnView = null;
+        if (lastFocus instanceof HTMLElement && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
+      }
+      function resetView() {
+        clearTimeout(singleClickTimer); closeWindow(false); closeHelp(false);
+        exploring = false; document.body.classList.remove('is-exploring'); keyboardSelected = null;
+        animateCamera(homePosition(), homeTarget, 1350); audio.click();
+      }
+      function openHelp() {
+        if (activeModal || pendingModal) return;
+        clearTimeout(helpCloseTimer);
+        helpOpen = true; lastFocus = document.activeElement; setHover(null); flight = null;
+        controls.enabled = false; $('#help-layer').hidden = false;
+        requestAnimationFrame(() => $('#help-layer').classList.add('open'));
+        $('#ui').inert = true; renderer.domElement.inert = true; $('#help-close').focus();
+      }
+      let helpCloseTimer = null;
+      function closeHelp(restoreFocus = true) {
+        if (!helpOpen) return;
+        helpOpen = false; $('#help-layer').classList.remove('open');
+        clearTimeout(helpCloseTimer); helpCloseTimer = setTimeout(() => { $('#help-layer').hidden = true; }, reducedMotion ? 0 : 220);
+        $('#ui').inert = false; renderer.domElement.inert = false; controls.enabled = !activeModal;
+        if (restoreFocus && lastFocus instanceof HTMLElement) lastFocus.focus({ preventScroll: true });
+      }
+      function zoomBy(multiplier) {
+        if (activeModal || pendingModal || helpOpen || flight) return;
+        const offset = camera.position.clone().sub(controls.target);
+        const distance = THREE.MathUtils.clamp(offset.length() * multiplier, controls.minDistance, controls.maxDistance);
+        offset.setLength(distance); animateCamera(controls.target.clone().add(offset), controls.target, 400);
+      }
+
+      $('#enter-button').addEventListener('click', () => { enterIsland(); renderer.domElement.focus({ preventScroll: true }); audio.bell(); });
+      $('#reset-view').addEventListener('click', resetView);
+      $('#brand-home').addEventListener('click', (event) => { event.preventDefault(); resetView(); });
+      $('#zoom-in').addEventListener('click', () => { enterIsland(); zoomBy(.8); });
+      $('#zoom-out').addEventListener('click', () => { enterIsland(); zoomBy(1.25); });
+      $('#sound-toggle').addEventListener('click', () => audio.toggle());
+      $('#volume').addEventListener('input', (event) => audio.setVolume(Number(event.target.value) / 100));
+      document.addEventListener('pointerdown', (event) => { if (!event.target.closest('[data-audio-control]') && !audio.started) audio.start(); }, { once: true });
+      document.addEventListener('keydown', (event) => { if (!audio.started && ['Enter', ' '].includes(event.key)) audio.start(); }, { once: true });
+      $('#help-button').addEventListener('click', openHelp); $('#help-close').addEventListener('click', () => closeHelp());
+      $$('[data-close]').forEach((button) => button.addEventListener('click', () => closeWindow()));
+      $('#modal-layer').addEventListener('click', (event) => { if (event.target === event.currentTarget) closeWindow(); });
+      $('#help-layer').addEventListener('click', (event) => { if (event.target === event.currentTarget) closeHelp(); });
+      function closeLanguages(restore = false) {
+        $('#language-menu').hidden = true; $('#language-toggle').setAttribute('aria-expanded', 'false');
+        if (restore) $('#language-toggle').focus();
+      }
+      $('#language-toggle').addEventListener('click', () => {
+        const open = $('#language-menu').hidden; $('#language-menu').hidden = !open; $('#language-toggle').setAttribute('aria-expanded', String(open));
+        if (open) $('[data-lang][aria-checked="true"]').focus();
+      });
+      $$('[data-lang]').forEach((button) => button.addEventListener('click', () => { setLanguage(button.dataset.lang); closeLanguages(true); }));
+      document.addEventListener('pointerdown', (event) => { if (!event.target.closest('.language')) closeLanguages(); });
+      $('#language-menu').addEventListener('keydown', (event) => {
+        if (['ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); const buttons = $$('[data-lang]'); buttons[(buttons.indexOf(document.activeElement) + 1) % buttons.length].focus(); }
+      });
+
+      const canvas = renderer.domElement;
+      canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+      canvas.addEventListener('pointermove', (event) => {
+        pointerInside = true; pointer.set(event.clientX / innerWidth * 2 - 1, -event.clientY / innerHeight * 2 + 1);
+        if (pointerDown && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 5) { moved = true; enterIsland(false); setHover(null); }
+      });
+      canvas.addEventListener('wheel', () => enterIsland(false), { passive: true });
+      canvas.addEventListener('pointerleave', () => { pointerInside = false; setHover(null); });
+      let multiTouch = false;
+      const touchPointers = new Set();
+      canvas.addEventListener('pointerdown', (event) => {
+        clearTimeout(singleClickTimer);
+        pointerInside = true; pointer.set(event.clientX / innerWidth * 2 - 1, -event.clientY / innerHeight * 2 + 1);
+        if (event.pointerType === 'touch') { touchPointers.add(event.pointerId); if (touchPointers.size > 1) multiTouch = true; }
+        pointerDown = { x: event.clientX, y: event.clientY, time: performance.now(), button: event.button }; moved = false;
+        canvas.classList.add('dragging');
+      });
+      canvas.addEventListener('pointerup', (event) => {
+        const down = pointerDown; pointerDown = null; canvas.classList.remove('dragging');
+        const wasMultiTouch = multiTouch;
+        touchPointers.delete(event.pointerId); if (!touchPointers.size) multiTouch = false;
+        if (!down || moved || wasMultiTouch || down.button !== 0 || performance.now() - down.time > 700 || activeModal || helpOpen || pendingModal || flight) return;
+        pointer.set(event.clientX / innerWidth * 2 - 1, -event.clientY / innerHeight * 2 + 1);
+        const id = pickObject(), source = pickedRoot;
+        if (id) {
+          clearTimeout(singleClickTimer);
+          singleClickTimer = setTimeout(() => openObject(id, source), event.pointerType === 'touch' ? 120 : 290);
+        } else enterIsland();
+      });
+      window.addEventListener('pointerup', (event) => { pointerDown = null; canvas.classList.remove('dragging'); touchPointers.delete(event.pointerId); if (!touchPointers.size) multiTouch = false; });
+      canvas.addEventListener('pointercancel', () => { pointerDown = null; moved = true; touchPointers.clear(); multiTouch = false; canvas.classList.remove('dragging'); });
+      canvas.addEventListener('dblclick', (event) => {
+        event.preventDefault(); clearTimeout(singleClickTimer);
+        if (pendingModal) {
+          const id = pendingModal, source = pendingSource;
+          pendingModal = null; pendingSource = null; returnView = null; flight = null; doorTarget = 0; controls.enabled = true;
+          focusObject(id, source); return;
+        }
+        const id = pickObject();
+        if (id) { focusObject(id, pickedRoot); return; }
+        if (activeModal || helpOpen || flight) return;
+        raycaster.setFromCamera(pointer, camera);
+        const hit = raycaster.intersectObjects(rayObjects, true)[0];
+        if (hit) {
+          enterIsland(); keyboardSelected = null;
+          const target = hit.point.clone(); target.y = Math.max(.8, target.y);
+          const offset = camera.position.clone().sub(controls.target).setLength(6 * Math.max(1, .72 / camera.aspect));
+          const position = target.clone().add(offset); position.y = Math.max(2.1, position.y);
+          animateCamera(position, target, 1100);
+        }
+      });
+      controls.addEventListener('start', () => {
+        if (!flight && !activeModal && !helpOpen) { keyboardSelected = null; setHover(null); }
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          clearTimeout(singleClickTimer);
+          if (activeModal || pendingModal) closeWindow(); else if (helpOpen) closeHelp(); else if (!$('#language-menu').hidden) closeLanguages(true);
+          else { keyboardSelected = null; setHover(null); }
+          return;
+        }
+        if (activeModal || helpOpen) {
+          if (event.key === 'Tab') {
+            const dialog = activeModal ? document.getElementById(objectMap.get(activeModal).windowId) : $('.help-window');
+            const focusable = [...dialog.querySelectorAll('button, a[href], input, select, textarea, [tabindex="0"]')].filter((el) => !el.disabled && el.getClientRects().length > 0);
+            const first = focusable[0], last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+          }
+          return;
+        }
+        if (!$('#language-menu').hidden) return;
+        if (event.target.matches('input, textarea, select') || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key.toLowerCase() === 'r') { event.preventDefault(); resetView(); }
+        if (/^[1-6]$/.test(event.key)) { event.preventDefault(); const entry = objectConfig[Number(event.key) - 1]; pointerInside = false; focusObject(entry.id); }
+        if (event.key === 'Enter' && event.target === canvas && keyboardSelected) { event.preventDefault(); openObject(keyboardSelected); }
+        if (event.key === '+' || event.key === '=') zoomBy(.8);
+        if (event.key === '-') zoomBy(1.25);
+      });
+      document.addEventListener('visibilitychange', () => { audio.applyVolume(); if (!document.hidden && audio.started) audio.context.resume().catch(() => {}); });
+
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight); updateFraming(true);
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { if (!exploring && !activeModal && !pendingModal && !helpOpen) animateCamera(homePosition(), homeTarget, 550); }, 160);
+      });
+      canvas.addEventListener('webglcontextlost', (event) => {
+        event.preventDefault(); renderer.setAnimationLoop(null);
+        window.islandBooted = false; $('#loader').hidden = false; $('#loader').style.opacity = '1'; window.islandFailed(new Error('WebGL context lost'));
+      });
+      canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+      const clock = new THREE.Clock();
+      const ropePoint = new THREE.Vector3(), previousTarget = new THREE.Vector3(), targetCorrection = new THREE.Vector3();
+      let elapsed = 0, frames = 0, hoverClock = 0, frameTimeSum = 0, performanceFrames = 0;
+      function frame() {
+        const rawDelta = clock.getDelta(), dt = Math.min(rawDelta, .05);
+        if (document.hidden) return;
+        elapsed += dt; frames++;
+        if (flight) {
+          const current = flight, progress = Math.min(1, (performance.now() - current.started) / current.duration);
+          const ease = progress < .5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+          camera.position.lerpVectors(current.fromPosition, current.position, ease);
+          controls.target.lerpVectors(current.fromTarget, current.target, ease); camera.lookAt(controls.target);
+          if (progress === 1) { flight = null; controls.enabled = !activeModal && !helpOpen && !pendingModal; current.complete?.(); if (!activeModal && !helpOpen && !pendingModal) controls.enabled = true; }
+        } else if (!activeModal && !helpOpen) {
+          controls.update();
+          previousTarget.copy(controls.target);
+          controls.target.y = THREE.MathUtils.clamp(controls.target.y, .6, 11);
+          controls.target.x = THREE.MathUtils.clamp(controls.target.x, -11, 11); controls.target.z = THREE.MathUtils.clamp(controls.target.z, -11, 11);
+          camera.position.add(targetCorrection.copy(controls.target).sub(previousTarget)); camera.position.y = Math.max(.85, camera.position.y);
+        }
+        const framingEase = 1 - Math.exp(-dt * 3.4);
+        framing = THREE.MathUtils.lerp(framing, exploring ? 0 : introHorizontalFraming(), framingEase);
+        verticalFraming = THREE.MathUtils.lerp(verticalFraming, exploring ? 0 : introVerticalFraming(), framingEase);
+        updateFraming();
+        waterUniforms.uTime.value = elapsed;
+        lighthouse.rotor.rotation.y = -2.8 - elapsed * (reducedMotion ? .075 : .16);
+        boat.group.position.y = .02 + Math.sin(elapsed * .83) * .045;
+        boat.group.rotation.z = Math.sin(elapsed * .63 + 1) * .018;
+        boat.group.rotation.x = Math.sin(elapsed * .75) * .018;
+        if (Math.abs(cabin.doorHinge.rotation.y - doorTarget) > .002) moon.shadow.needsUpdate = true;
+        cabin.doorHinge.rotation.y = THREE.MathUtils.lerp(cabin.doorHinge.rotation.y, doorTarget, 1 - Math.exp(-dt * 4));
+        const flicker = Math.sin(elapsed * 17) * .08 + Math.sin(elapsed * 23.7) * .05 + Math.sin(elapsed * 7.5) * .09;
+        campfire.fireLight.intensity = 14 + flicker * 22;
+        for (const flame of flames) {
+          const phase = flame.userData.phase;
+          flame.scale.y = .85 + Math.sin(elapsed * 9 + phase) * .17 + flicker;
+          flame.scale.x = 1 + Math.sin(elapsed * 11 + phase) * .12;
+          flame.position.y = flame.userData.baseY + flame.scale.y * .08;
+          flame.rotation.z = Math.sin(elapsed * 7 + phase) * .13; flame.rotation.y = elapsed * .5 + phase;
+        }
+        for (let i = 0; i < campfire.sparkPhases.length; i++) {
+          const phase = campfire.sparkPhases[i], life = (elapsed * (.2 + phase * .12) + phase) % 1;
+          campfire.sparkPositions[i * 3] = Math.sin(phase * 60 + elapsed) * life * .37;
+          campfire.sparkPositions[i * 3 + 1] = .4 + life * 1.65;
+          campfire.sparkPositions[i * 3 + 2] = Math.cos(phase * 40 + elapsed * .6) * life * .35;
+        }
+        campfire.sparkGeometry.attributes.position.needsUpdate = true;
+        shoreRipples.forEach((ripple, index) => { const cycle = (elapsed * .09 + index / 3) % 1; ripple.scale.setScalar(1 + cycle * .055); ripple.material.opacity = (1 - cycle) * .12; });
+        for (const string of strings) {
+          const pointAt = (ratio) => {
+            const p = ropePoint.copy(string.start).lerp(string.end, ratio);
+            p.y -= Math.sin(ratio * Math.PI) * string.sag;
+            p.z += Math.sin(ratio * Math.PI) * Math.sin(elapsed * .65 + ratio * 2) * .045;
+            return p;
+          };
+          for (let i = 0; i < 42; i++) { const p = pointAt(i / 41); string.wirePositions[i * 3] = p.x; string.wirePositions[i * 3 + 1] = p.y; string.wirePositions[i * 3 + 2] = p.z; }
+          string.wireGeometry.attributes.position.needsUpdate = true;
+          string.bulbs.forEach((bulb, index) => { bulb.position.copy(pointAt((index + 1) / (string.bulbs.length + 1))); bulb.position.y -= .1; });
+        }
+        for (let i = 0; i < fireflyCount; i++) {
+          const base = fireflyBases[i], phase = fireflySeeds[i];
+          fireflyPositions[i * 3] = base.x + Math.sin(elapsed * .22 + phase) * .3;
+          fireflyPositions[i * 3 + 1] = base.y + Math.sin(elapsed * .37 + phase * 2) * .2;
+          fireflyPositions[i * 3 + 2] = base.z + Math.cos(elapsed * .19 + phase) * .3;
+        }
+        fireflyGeometry.attributes.position.needsUpdate = true; fireflyMaterial.uniforms.uTime.value = elapsed;
+        hoverClock += dt;
+        camera.updateMatrixWorld();
+        if (hoverClock > .05) {
+          hoverClock = 0;
+          if (!flight && !activeModal && !helpOpen) {
+            const id = pointerInside ? pickObject() : keyboardSelected;
+            setHover(id, pointerInside ? pickedRoot : null);
+          }
+        }
+        if (hovered && !tooltip.hidden) {
+          const entry = objectMap.get(hovered);
+          labelPoint.set(0, hoverRoot !== entry.root ? 1.1 : entry.height + .35, 0); hoverRoot.localToWorld(labelPoint); labelPoint.project(camera);
+          const x = THREE.MathUtils.clamp((labelPoint.x * .5 + .5) * innerWidth, 128, innerWidth - 128);
+          const y = THREE.MathUtils.clamp((-labelPoint.y * .5 + .5) * innerHeight, 135, innerHeight - 80);
+          tooltipObject.position.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, labelPoint.z).unproject(camera);
+        }
+        if (frames % 6 === 0) audio.update();
+        composer.render(dt);
+        labelRenderer.render(labelScene, camera);
+        if (frames > 90 && performanceFrames < 180) { frameTimeSum += Math.min(rawDelta, .1); performanceFrames++; }
+        if (performanceFrames === 180) {
+          if (frameTimeSum / performanceFrames > .021 && pixelRatio > 1) {
+            pixelRatio = Math.max(1, pixelRatio * .78); renderer.setPixelRatio(pixelRatio); composer.setPixelRatio(pixelRatio);
+            fireflyMaterial.uniforms.uPixelRatio.value = pixelRatio;
+          }
+          performanceFrames++;
+        }
+      }
+      frame();
+      window.quietIsland = Object.freeze({ open: openObject, close: closeWindow, focus: focusObject, reset: resetView, setLanguage, objects: objectConfig });
+      window.islandBooted = true; clearTimeout(window.islandBootTimer);
+      $('#scene').classList.add('ready'); $('#loader').style.opacity = '0';
+      setTimeout(() => { $('#loader').hidden = true; }, 650);
+      renderer.setAnimationLoop(frame);
+    } catch (error) { window.islandFailed(error); }
+  </script>
+
+  <script>
+    /* Birzhan's Keyboard lives in the cabin window. It loads on the first opening of the cabin. */
+    (function () {
+      var cabin = document.getElementById('window-cabin');
+      var frame = document.getElementById('keyboard-frame');
+      if (!cabin || !frame) return;
+      function focusKeyboard() {
+        try { frame.contentWindow.postMessage({ type: 'keyboard-focus' }, '*'); } catch (e) {}
+      }
+      new MutationObserver(function () {
+        if (cabin.hidden) return;
+        if (!frame.getAttribute('src')) {
+          frame.addEventListener('load', focusKeyboard, { once: true });
+          frame.setAttribute('src', frame.dataset.src);
+        } else {
+          setTimeout(focusKeyboard, 60);
+        }
+      }).observe(cabin, { attributes: true, attributeFilter: ['hidden'] });
+      window.addEventListener('message', function (e) {
+        if (e.source !== frame.contentWindow || !e.data || e.data.type !== 'keyboard-escape') return;
+        if (window.quietIsland) window.quietIsland.close();
+      });
+    })();
+  </script>
+</body>
+</html>
